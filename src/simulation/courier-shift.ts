@@ -1,15 +1,16 @@
 import { HOMES, GROVES } from '../shared/neighbourhood';
 import { CHAPTER_ANCHORS } from '../shared/first-lift';
-import { PARCEL_GEAR, PARCEL_STOPS, PARCEL_TOTAL, parcelStopFor } from './parcel-shift';
+import { DISTRICTS, EQUIPMENT, TOTAL, kindAt, roundAt } from './campaign';
+import { PARCEL_STOPS } from './parcel-shift';
 
 export interface CourierPoint { readonly x: number; readonly z: number }
 type Stop = typeof PARCEL_STOPS[number]['id'];
-type SavedShift = { delivered?: number; gear?: number; carrying?: number; x?: number; z?: number };
+type SavedShift = { version?: number; cash?: number; trips?: number; employees?: number; level?: number; boost?: number; timer?: number; elapsed?: number; auto?: number; assignment?: number; delivered?: number; gear?: number; carrying?: number; x?: number; z?: number };
 
 const PILE = { x: 5.3, z: 6.75 };
 const START = { x: 5.3, z: 9.45 };
 const REACH = 2.1;
-const SPEEDS = [4.3, 5.7, 9.1];
+
 
 const buildings = CHAPTER_ANCHORS
   .filter((anchor) => PARCEL_STOPS.some((stop) => stop.id === anchor.id))
@@ -24,6 +25,7 @@ const obstacles = [
   { left: -4.9, right: 4.1, back: -6.5, front: -.55 },
   { left: 3.2, right: 7.6, back: 3.2, front: 6.1 },
   ...buildings,
+  ...DISTRICTS.map(({ x,z }) => ({ left: x - 2.7, right: x + 2.7, back: z - 5.2, front: z - .75 })),
   ...HOMES.map(({ x, z }) => ({ left: x - 2.6, right: x + 2.6, back: z - 2.25, front: z + 2.4 })),
   ...GROVES.flatMap(({ points }) => points.map(([x, z]) => ({
     left: x - .55, right: x + .55, back: z - .55, front: z + .55,
@@ -34,7 +36,7 @@ const obstacles = [
 ];
 
 function canStand(x: number, z: number): boolean {
-  return Number.isFinite(x) && Number.isFinite(z) && x >= -45 && x <= 43 && z >= -46 && z <= 11.25 &&
+  return Number.isFinite(x) && Number.isFinite(z) && x >= -45 && x <= 64 && z >= -52 && (z <= 11.25 || (Math.abs(x) < 2.25 && z <= 40) || Math.hypot(x, z - 40) < 8.6) &&
     !obstacles.some(({ left, right, back, front }) => x > left && x < right && z > back && z < front);
 }
 
@@ -44,62 +46,140 @@ function integer(value: number | undefined, maximum: number): number {
 
 export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: unknown) {
   const data: SavedShift = saved && typeof saved === 'object' ? saved : {};
-  let delivered = integer(data.delivered, PARCEL_TOTAL);
-  let gear = integer(data.gear, PARCEL_GEAR.length - 1);
-  if (PARCEL_GEAR[gear].unlock > delivered) gear = 0;
-  let carrying = integer(data.carrying, Math.min(PARCEL_GEAR[gear].capacity, parcelStopFor(delivered).through - delivered));
+  let delivered = integer(data.delivered, TOTAL);
+  const legacy = data.version !== 2;
+  const previous = integer(data.gear, legacy ? 2 : EQUIPMENT.length - 1);
+  let gear = legacy ? [0, 2, 3][previous] : previous;
+  let cash = legacy ? delivered * 10 : integer(data.cash, 1_000_000);
+  let employees = integer(data.employees, 5);
+  let level = integer(data.level, 3);
+  let boost = integer(data.boost, 3);
+  let trips = integer(data.trips, TOTAL);
+  let auto = integer(data.auto, TOTAL);
+  let assignment = integer(data.assignment, 2);
+  let carrying = integer(data.carrying, Math.min(EQUIPMENT[gear].capacity, roundAt(delivered).through - delivered));
+  let timer = integer(data.timer, 86_400_000);
+  let elapsed = integer(data.elapsed, 86_400_000);
+  let speed = 0;
   let { x, z } = typeof data.x === 'number' && typeof data.z === 'number' && canStand(data.x, data.z)
-    ? { x: data.x, z: data.z }
-    : START;
+    ? { x: data.x, z: data.z } : START;
 
   function target() {
-    return carrying ? doorFor(parcelStopFor(delivered).id) : PILE;
+    if (!carrying) return PILE;
+    const stop = roundAt(delivered);
+    return 'x' in stop ? stop : doorFor(stop.id);
   }
 
-  function inReach() {
+  function distance() {
     const point = target();
-    return Math.hypot(x - point.x, z - point.z) <= REACH;
+    return Math.hypot(x - point.x, z - point.z);
+  }
+
+  function atShop() {
+    return !carrying && delivered < TOTAL && (distance() <= REACH || Math.hypot(x - 14, z + 6) <= 3);
+  }
+
+  function capacity() {
+    const kind = kindAt(delivered, trips);
+    const limit = (kind === 'Heavy' && gear < 2) || (kind === 'Oversized' && gear < 4) ? 1 : EQUIPMENT[gear].capacity;
+    return Math.min(limit, roundAt(delivered).through - delivered);
+  }
+
+  function purchase(item: 'gear' | 'employee' | 'warehouse' | 'boost') {
+    if (!atShop()) return false;
+    const cost = prices()[item];
+    if (!cost || cash < cost) return false;
+    cash -= cost;
+    if (item === 'gear') gear++;
+    if (item === 'employee') employees++;
+    if (item === 'warehouse') level++;
+    if (item === 'boost') boost++;
+    return true;
+  }
+
+  function prices() {
+    return {
+      gear: EQUIPMENT[gear + 1]?.price,
+      employee: employees < 5 ? 500 + employees * 500 : 0,
+      warehouse: [350, 1400, 4000, 0][level],
+      boost: [60, 250, 600, 0][boost],
+    };
+  }
+
+  function interact(single = false, throwing = false) {
+    if (delivered === TOTAL || distance() > (throwing ? 6 : REACH)) return;
+    const kind = kindAt(delivered, trips);
+    if (throwing && (!carrying || ['Fragile', 'Heavy', 'Oversized', 'Last parcel'].includes(kind))) return;
+    if (!carrying) {
+      carrying = single ? 1 : capacity();
+      timer = 0;
+      return;
+    }
+    const count = single ? 1 : carrying;
+    let rate = 10;
+    if (kind === 'Express' && timer <= 15000) rate = 18;
+    if (kind === 'Fragile') rate = 15;
+    if (kind === 'Golden') rate = 30;
+    if (kind === 'Mystery') rate = 10 + Math.floor(Math.random() * 16);
+    delivered += count;
+    carrying -= count;
+    cash += count * rate;
+    if (!carrying) trips++;
   }
 
   return {
     move(east: number, south: number, seconds: number) {
-      const distance = Math.min(.1, Math.max(0, seconds)) * SPEEDS[gear];
-      const scale = distance / Math.max(1, Math.hypot(east, south));
-      const nextX = x + east * scale;
-      const nextZ = z + south * scale;
-      if (canStand(nextX, z)) x = nextX;
-      if (canStand(x, nextZ)) z = nextZ;
+      const dt = Math.min(.1, Math.max(0, seconds));
+      const magnitude = Math.hypot(east, south);
+      const maximum = EQUIPMENT[gear].speed * (1 + boost * .12);
+      speed = Math.min(maximum, magnitude * maximum);
+      const steps = Math.max(1, Math.ceil(speed * dt / .3));
+      const scale = dt * maximum / Math.max(1, magnitude) / steps;
+      for (let i = 0; i < steps; i++) {
+        if (canStand(x + east * scale, z)) x += east * scale;
+        if (canStand(x, z + south * scale)) z += south * scale;
+      }
+    },
+    tick(ms: number) {
+      if (delivered >= TOTAL || !Number.isFinite(ms) || ms <= 0) return;
+      if (carrying) timer += ms;
+      if (!employees) return;
+      elapsed += ms;
+      const period = [18000, 12000, 8000, 5000][level];
+      if (elapsed < period) return;
+      const runs = Math.floor(elapsed / period);
+      elapsed %= period;
+      const district = delivered < 300 ? 0 : delivered < 3000 ? 1 : 2;
+      const available = Math.min(TOTAL - 1, roundAt(delivered).through) - delivered - carrying;
+      const count = Math.max(0, Math.min(available, runs * employees * (1 + level) * (assignment === district ? 3 : 1)));
+      auto += count;
+      delivered += count;
+      cash += count * 5;
+    },
+    assign() {
+      if (employees && atShop()) assignment = (assignment + 1) % 3;
     },
     returnLoad() {
       if (Math.hypot(x - PILE.x, z - PILE.z) <= REACH) carrying = 0;
     },
-    interact(single = false) {
-      if (!inReach() || delivered === PARCEL_TOTAL) return;
-      if (carrying) {
-        const quantity = single ? 1 : carrying;
-        delivered += quantity;
-        carrying -= quantity;
-      } else {
-        carrying = single ? 1 : Math.min(PARCEL_GEAR[gear].capacity, parcelStopFor(delivered).through - delivered);
-      }
-    },
-    upgrade() {
-      const next = PARCEL_GEAR[gear + 1];
-      if (!carrying && inReach() && next && delivered >= next.unlock && delivered < PARCEL_TOTAL) gear += 1;
-    },
+    interact,
+    purchase,
+    upgrade() { purchase('gear'); },
     snapshot() {
-      const complete = delivered === PARCEL_TOTAL;
-      const nearby = !complete && inReach();
-      const next = PARCEL_GEAR[gear + 1] as typeof PARCEL_GEAR[number] | undefined;
+      const complete = delivered === TOTAL;
+      const next = EQUIPMENT[gear + 1] as typeof EQUIPMENT[number] | undefined;
       return {
-        x, z, delivered, carrying, complete, nearby, next, target: target(),
-        stop: parcelStopFor(delivered),
-        gear: PARCEL_GEAR[gear],
-        canUpgrade: nearby && !carrying && next !== undefined && delivered >= next.unlock,
+        x, z, delivered, carrying, complete, nearby: !complete && distance() <= REACH,
+        next, target: target(), stop: roundAt(delivered), gear: EQUIPMENT[gear], gearIndex: gear,
+        canUpgrade: atShop() && !!next && cash >= next.price,
         canReturn: carrying > 0 && Math.hypot(x - PILE.x, z - PILE.z) <= REACH,
-        stock: PARCEL_TOTAL - delivered - carrying,
+        stock: TOTAL - delivered - carrying, kind: kindAt(delivered, trips), capacity: capacity(),
+        cash, level, employees, boost, speed, auto, assignment, timer, trips, prices: prices(), atShop: atShop(),
       };
     },
-    serialize() { return { x, z, delivered, carrying, gear }; },
+    serialize() {
+      return { version: 2, x, z, delivered, carrying, gear, level, employees, boost, cash, auto, assignment,
+        trips, timer: Math.floor(timer), elapsed: Math.floor(elapsed) };
+    },
   };
 }

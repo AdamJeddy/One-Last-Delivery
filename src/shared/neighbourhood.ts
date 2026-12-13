@@ -24,9 +24,27 @@ export const GROVES = [
 // Walk around the parcel stack before joining the quay or the hillside road.
 export function courierRoute(id: string, door: { x: number; z: number }) {
   const points = [[5.3, 6.75]];
-  if (id === 'fish-market' || id === 'chandlery') {
+  if (id === 'island') {
+    points.push([0, 9], [0, 34], [4, 35], [4, 40]);
+  } else if (id === 'suburb' || id === 'downtown') {
+    points.push([-30, 7], [-31, 1], [-31, -29]);
+  } else if (id === 'industrial' || id === 'airport') {
+    points.push([32, 7], [32, -8]);
+    if (id === 'airport') points.push([44, -10]);
+  } else if (id === 'highlands') {
+    points.push([9.6, 6.5], [9.6, -10], [6, -20], [6, -31], [4, -39]);
+  } else if (id === 'fish-market' || id === 'chandlery') {
     points.push([-11, 6.5]);
-    if (id === 'fish-market') points.push([-26, 6.4]);
+    if (id === 'island') {
+    points.push([0, 9], [0, 34], [4, 35], [4, 40]);
+  } else if (id === 'suburb' || id === 'downtown') {
+    points.push([-30, 7], [-31, 1], [-31, -29]);
+  } else if (id === 'industrial' || id === 'airport') {
+    points.push([32, 7], [32, -8]);
+    if (id === 'airport') points.push([44, -10]);
+  } else if (id === 'highlands') {
+    points.push([9.6, 6.5], [9.6, -10], [6, -20], [6, -31], [4, -39]);
+  } else if (id === 'fish-market') points.push([-26, 6.4]);
   } else {
     points.push([9.6, 6.5], [9.6, -.5], [7.5, -6.5], [2.2, -10.2]);
     if (id === 'general-store' || id === 'bakery') {
