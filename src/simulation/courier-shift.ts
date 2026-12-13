@@ -1,3 +1,4 @@
+import { HOMES, GROVES } from '../shared/neighbourhood';
 import { CHAPTER_ANCHORS } from '../shared/first-lift';
 import { PARCEL_GEAR, PARCEL_STOPS, PARCEL_TOTAL, parcelStopFor } from './parcel-shift';
 
@@ -23,6 +24,13 @@ const obstacles = [
   { left: -4.9, right: 4.1, back: -6.5, front: -.55 },
   { left: 3.2, right: 7.6, back: 3.2, front: 6.1 },
   ...buildings,
+  ...HOMES.map(({ x, z }) => ({ left: x - 2.6, right: x + 2.6, back: z - 2.25, front: z + 2.4 })),
+  ...GROVES.flatMap(({ points }) => points.map(([x, z]) => ({
+    left: x - .55, right: x + .55, back: z - .55, front: z + .55,
+  }))),
+  { left: -5.85, right: -4.55, back: -.4, front: .95 },
+  { left: 3.15, right: 5.7, back: 1.1, front: 3.1 },
+  { left: 8.05, right: 8.75, back: 3.7, front: 4.5 },
 ];
 
 function canStand(x: number, z: number): boolean {

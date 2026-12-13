@@ -325,7 +325,7 @@ function buildPostOffice(factory: PrimitiveFactory): BuildingVisual {
 
   // Three steps up to the portico.
   for (let step = 0; step < 3; step += 1) {
-    place(group, factory.box(3.0 - step * 0.3, 0.16, 0.4, 0xb4ada0, { roughness: 0.94 }), 0, 0.08 + step * 0.16, 2.05 + step * 0.3);
+    place(group, factory.box(3.0 - step * 0.3, 0.16, 0.4, 0xb4ada0, { roughness: 0.94 }), 0, 0.08 + step * 0.16, 2.65 - step * 0.3);
   }
   for (const side of [-1, 1]) {
     place(group, factory.cylinder(0.14, 0.16, 2.2, 8, 0xe6dfd0, { roughness: 0.85 }), side * 0.95, 1.68, 2.05);

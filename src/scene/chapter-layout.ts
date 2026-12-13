@@ -236,7 +236,7 @@ export const STORE_LAYOUTS: readonly StoreLayout[] = [
     accent: 0x6fb6e8,
     accentHex: '#6fb6e8',
     labelKicker: 'Waterfront · chandlery',
-    doorOffset: { x: 0.2, z: 2.1 },
+    doorOffset: { x: 0.86, z: 2.55 },
   },
   {
     id: 'bakery',
@@ -256,7 +256,7 @@ export const STORE_LAYOUTS: readonly StoreLayout[] = [
     accent: 0x8fd17a,
     accentHex: '#8fd17a',
     labelKicker: 'Market Square · provisions',
-    doorOffset: { x: -0.3, z: 2.2 },
+    doorOffset: { x: 0.55, z: 2.65 },
   },
   {
     id: 'post-office',
@@ -266,7 +266,7 @@ export const STORE_LAYOUTS: readonly StoreLayout[] = [
     accent: 0xe8705f,
     accentHex: '#e8705f',
     labelKicker: 'Upper Terrace · post',
-    doorOffset: { x: -0.2, z: 2.2 },
+    doorOffset: { x: 0, z: 3.55 },
   },
   {
     id: 'lighthouse',
@@ -310,6 +310,9 @@ export const LIFT_BASE: Point2 = { x: DEPOT.x + 8.8, z: DEPOT.z - 0.9 };
  * depot warehouse so no ribbon passes through a building).
  */
 export const CHAPTER_ROADS: readonly RoadSpec[] = [
+  { id: 'quay-row', points: [{ x: -44, z: 5.6 }, { x: -24, z: 5.5 }, { x: -14, z: 4.1 }, { x: 0, z: 5.8 }], width: 2.4, color: 0xceba94, lift: .09 },
+  { id: 'market-row', points: [{ x: -21, z: -14 }, { x: -12, z: -13.6 }, MARKET_LANDING, { x: -4, z: -16.5 }], width: 2.3, color: 0xcaab86, lift: .09 },
+  { id: 'terrace-row', points: [TERRACE_LANDING, { x: 22, z: -34 }, { x: 28, z: -34 }, { x: 31, z: -32 }], width: 2.5, color: 0xb1a999, lift: .09 },
   {
     id: 'promenade-market',
     points: [PROMENADE, ...CHAPTER_ROAD_BENDS.promenadeToMarket, MARKET_LANDING],
@@ -399,7 +402,7 @@ export const DISTRICT_SIGNS: readonly DistrictSign[] = [
 export const LAMP_POINTS: readonly LampPoint[] = [
   { x: 9.6, z: -1.4, phase: 0 },
   { x: -4.6, z: -11.8, phase: 1.7 },
-  { x: 15.0, z: -26.8, phase: 3.1 },
+  { x: 17.5, z: -25.3, phase: 3.1 },
 ];
 
 /**

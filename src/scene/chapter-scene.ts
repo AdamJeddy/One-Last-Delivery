@@ -20,6 +20,7 @@
  */
 
 import * as THREE from 'three';
+import { PARCEL_STOPS } from '../simulation/parcel-shift';
 import type { GameSnapshot, RouteView, Vec3, VehicleKind } from '../shared/contract';
 import type { ChapterLeg, ChapterPreview, ChapterSnapshot } from '../shared/first-lift';
 import type { WaterfrontSceneOptions } from '../shared/scene-contract';
@@ -32,7 +33,7 @@ import {
   resolveChapterWorld,
   restoreChapterTerrain,
 } from './chapter-layout';
-import { buildChapterMarkers, type ChapterMarker, type ChapterMarkerLayer } from './chapter-markers';
+import { deliveryDoor, buildChapterMarkers, type ChapterMarker, type ChapterMarkerLayer } from './chapter-markers';
 import { buildChapterTown } from './chapter-town';
 import { buildChapterVehicle, type ChapterVehiclePose } from './chapter-vehicle';
 import { buildDepot } from './depot';
@@ -57,6 +58,7 @@ interface ParcelSceneView {
   stock: number;
   eye?: { readonly x: number; readonly z: number; readonly yaw: number; readonly pitch: number };
   carrying?: boolean;
+  delivered?: number;
 }
 
 export interface ChapterScene {
@@ -344,6 +346,14 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     stage.anisotropy,
     parcelStops ? new Set(parcelStops.map(({ id }) => id)) : undefined,
   );
+  const receipts = firstPerson ? parcelStops?.map(({ id }) => {
+    const door = deliveryDoor(id);
+    const parcel = factory.box(.56, .42, .46, 0xb47a45);
+    parcel.position.set(door.x, groundAt(door.x, door.z) + (id === 'fish-market' ? .67 : .36), door.z);
+    parcel.add(factory.box(.12, .43, .47, 0xeac389));
+    scene.add(parcel);
+    return parcel;
+  }) : undefined;
   const parcelPile = parcelStops ? buildParcelPile(scene, factory) : [];
   const lift = parcelStops ? null : buildChapterLift(scene, bag, factory, stage.anisotropy);
   const vehicle = firstPerson ? null : buildChapterVehicle(scene, bag, factory);
@@ -471,6 +481,12 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     lift?.update(snapshot, elapsedSeconds, deltaSeconds);
     const pose = resolveVehiclePose(snapshot, sceneSnapshot);
     vehicle?.update(parcelView?.walking ? { ...pose, vehicle: 'walk' } : pose, deltaSeconds);
+    if (receipts && parcelView?.delivered !== undefined) {
+      const count = parcelView.delivered;
+      receipts.forEach((box, index) => {
+        box.visible = count > (PARCEL_STOPS[index - 1]?.through ?? 0);
+      });
+    }
     if (parcelView) {
       const boxes = Math.ceil(parcelPile.length * parcelView.stock);
       for (let index = 0; index < parcelPile.length; index += 1) {

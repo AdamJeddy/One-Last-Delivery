@@ -1,3 +1,6 @@
+import { PARCEL_STOPS } from './parcel-shift';
+import { courierRoute } from '../shared/neighbourhood';
+import { deliveryDoor } from '../scene/chapter-markers';
 import { describe, expect, it } from 'vitest';
 import { createCourierShift } from './courier-shift';
 
@@ -58,4 +61,35 @@ it('conserves parcels through partial delivery, reload and unloading at the depo
   const restored = createCourierShift(fishDoor, atDoor.serialize());
   restored.interact();
   expect(restored.snapshot()).toMatchObject({ delivered: 9, carrying: 0, stock: 291 });
+});
+
+it('allows a complete shift using the signed streets in both directions', () => {
+  const game = createCourierShift(deliveryDoor, { x: 5.3, z: 6.75 });
+  function walk(points: ReturnType<typeof courierRoute>) {
+    for (const point of points) {
+      for (let i = 0; i < 150; i++) {
+        const state = game.snapshot();
+        const dx = point.x - state.x;
+        const dz = point.z - state.z;
+        const distance = Math.hypot(dx, dz);
+        if (distance < .4) break;
+        game.move(dx / distance, dz / distance, .04);
+      }
+      const { x, z } = game.snapshot();
+      expect(Math.hypot(point.x - x, point.z - z), JSON.stringify({point,x,z})).toBeLessThan(.4);
+    }
+  }
+  for (const stop of PARCEL_STOPS) {
+    const route = courierRoute(stop.id, deliveryDoor(stop.id));
+    while (game.snapshot().delivered < stop.through) {
+      game.upgrade();
+      game.interact();
+      expect(game.snapshot().carrying).toBeGreaterThan(0);
+      walk(route);
+      game.interact();
+      expect(game.snapshot().carrying).toBe(0);
+      walk([...route].reverse());
+    }
+  }
+  expect(game.snapshot()).toMatchObject({ delivered: 300, complete: true, stock: 0 });
 });

@@ -2,7 +2,7 @@ import { createChapterScene, type ChapterMapSnapshot } from './scene/chapter-sce
 import { deliveryDoor } from './scene/chapter-markers';
 import { CHAPTER_ANCHORS } from './shared/first-lift';
 import { createCourierShift } from './simulation/courier-shift';
-import { parcelTrip } from './simulation/chapter';
+import { courierRoute } from './shared/neighbourhood';
 import { PARCEL_STOPS, PARCEL_TOTAL } from './simulation/parcel-shift';
 import { createChapterSaveWriter, readChapterSave } from './persistence/chapter-save';
 import './styles.css';
@@ -225,10 +225,13 @@ function render(delta: number): void {
     guideId = routeId;
     guides = [];
     if (routeId) {
-      const leg = parcelTrip('depot', state.stop.id, state.gear.vehicle);
+      const leg = {
+        from: 'depot', to: state.stop.id, mode: state.gear.vehicle,
+        points: courierRoute(state.stop.id, state.target), durationMs: 0,
+      };
       guides = [{ id: routeId, name: state.stop.name, durationMs: leg.durationMs,
         payout: 0, distanceM: 0,
-        legs: [{ ...leg, points: [...leg.points.slice(0, -1), { ...state.target, y: .1 }] }] }];
+        legs: [leg] }];
     }
   }
   const mapView: ChapterMapSnapshot = {
@@ -248,7 +251,7 @@ function render(delta: number): void {
     canRelocate: false,
   };
   scene.update(mapView, delta, {
-    walking: state.gear.name === 'On foot', stock: state.stock / PARCEL_TOTAL,
+    delivered: state.delivered, walking: state.gear.name === 'On foot', stock: state.stock / PARCEL_TOTAL,
     carrying: state.carrying > 0, eye: { x: state.x, z: state.z, yaw, pitch },
   });
 }

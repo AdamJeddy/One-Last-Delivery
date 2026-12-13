@@ -1,3 +1,4 @@
+import { HOMES, GROVES } from '../shared/neighbourhood';
 /**
  * Chapter-2 town dressing: the paved road through both districts, the two
  * terraced squares, the direct staircases, balustrades, lamps and the district
@@ -348,11 +349,7 @@ function buildLamp(
 
 // Groves make the space between the streets and each terrace easy to read at a glance.
 function plantTrees(options: ChapterTownOptions, group: THREE.Group): void {
-  const groves = [
-    { color: 0x9d5f37, points: [[-20, -12], [-18, -13.8], [-16, -22], [-12, -23], [-8, -22]] },
-    { color: 0x315f55, points: [[4, -30], [7, -34], [10, -35], [35, -25], [37, -29], [36, -35]] },
-  ];
-  for (const { color, points } of groves) {
+  for (const { color, points } of GROVES) {
     for (const [x, z] of points) {
       const ground = groundAt(x, z);
       const height = 2.0 + Math.abs(x % 5) * .32;
@@ -367,6 +364,37 @@ function plantTrees(options: ChapterTownOptions, group: THREE.Group): void {
   }
 }
 
+function buildHomes({ factory }: ChapterTownOptions, group: THREE.Group) {
+  for (const { x, z, paint } of HOMES) {
+    const home = new THREE.Group();
+    const base = groundAt(x, z + 2);
+    home.position.set(x, base, z);
+    const roof = z < -30 ? 0x40546a : z < -10 ? 0xab5039 : 0x405f63;
+    const height = x % 2 ? 5.5 : 4.6;
+    const box = (w: number, h: number, d: number, color: number, dx: number, y: number, dz: number) => {
+      const part = factory.box(w, h, d, color);
+      part.position.set(dx, y, dz);
+      home.add(part);
+      return part;
+    };
+    box(4.9, 1.6, 4.1, 0x86796a, 0, -.5, 0);
+    box(4.7, height, 4, paint, 0, height / 2, 0);
+    for (const side of [-1, 1]) {
+      box(5.2, .22, 2.55, roof, 0, height + .43, side * 1.1).rotation.x = side * .42;
+      for (const y of [1.55, height - 1.15]) {
+        box(1.12, 1.3, .12, 0xffebc6, side * 1.35, y, 2);
+        box(.91, 1.09, .14, 0x345562, side * 1.35, y, 2.04);
+        box(.07, 1.1, .16, 0xf9deb1, side * 1.35, y, 2.08);
+      }
+    }
+    box(4.7, 1, 2.1, paint, 0, height + .2, 0);
+    box(.56, 1.55, .58, 0x834733, 1.45, height + .88, -.5);
+    box(1, 2.1, .15, 0x704632, 0, 1.22, 2);
+    box(1.35, .19, .65, 0xb5a590, 0, .1, 2.27);
+    group.add(home);
+  }
+}
+
 export function buildChapterTown(options: ChapterTownOptions): ChapterTownLayer {
   const group = new THREE.Group();
   group.name = 'chapter-town';
@@ -374,6 +402,7 @@ export function buildChapterTown(options: ChapterTownOptions): ChapterTownLayer 
 
   buildRoads(options, group);
   plantTrees(options, group);
+  buildHomes(options, group);
   for (const plaza of PLAZAS) buildPlaza(options, plaza, group);
   buildStairsLayer(options, group);
   for (const plaza of PLAZAS) buildBalustrade(options, plaza, group);
