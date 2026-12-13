@@ -26,6 +26,7 @@ import type { WaterfrontSceneOptions } from '../shared/scene-contract';
 import { buildChapterLift } from './chapter-lift';
 import {
   CHAPTER_FRAMING,
+  requireChapterAnchor,
   applyChapterTerrain,
   groundAt,
   resolveChapterWorld,
@@ -41,8 +42,17 @@ import { createSceneStage } from './stage';
 import { buildEnvironment } from './terrain';
 import { DisposableBag } from './utils';
 
+export interface ChapterSceneOptions extends WaterfrontSceneOptions {
+  readonly parcelStops?: readonly { readonly id: string; readonly name: string }[];
+}
+
+export type ChapterMapSnapshot = Pick<ChapterSnapshot,
+  'orders' | 'selected' | 'previews' | 'selectedPlanId' | 'vehicle' | 'activity' |
+  'activeLeg' | 'progress' | 'landing' | 'liftReady' | 'canRelocate' | 'stage'
+> & { readonly scene?: GameSnapshot };
+
 export interface ChapterScene {
-  update(snapshot: ChapterSnapshot, deltaMs: number): void;
+  update(snapshot: ChapterMapSnapshot, deltaMs: number, parcelView?: { walking: boolean; stock: number }): void;
   resize(width: number, height: number): void;
   dispose(): void;
 }
@@ -158,7 +168,7 @@ function routeViewFromLegs(
   };
 }
 
-function selectedPreview(snapshot: ChapterSnapshot): ChapterPreview | null {
+function selectedPreview(snapshot: ChapterMapSnapshot): ChapterPreview | null {
   const previews: readonly ChapterPreview[] = snapshot.previews ?? [];
   if (snapshot.selectedPlanId !== null) {
     for (const preview of previews) {
@@ -172,11 +182,11 @@ function selectedPreview(snapshot: ChapterSnapshot): ChapterPreview | null {
   return null;
 }
 
-function sceneSnapshotOf(snapshot: ChapterSnapshot): GameSnapshot | null {
-  return (snapshot.scene as GameSnapshot | undefined) ?? null;
+function sceneSnapshotOf(snapshot: ChapterMapSnapshot): GameSnapshot | null {
+  return snapshot.scene ?? null;
 }
 
-function resolveVehicle(snapshot: ChapterSnapshot, sceneSnapshot: GameSnapshot | null): VehicleKind {
+function resolveVehicle(snapshot: ChapterMapSnapshot, sceneSnapshot: GameSnapshot | null): VehicleKind {
   if (snapshot.vehicle === 'bike' || snapshot.vehicle === 'handcart') return snapshot.vehicle;
   const fallback = sceneSnapshot?.shift?.vehicle;
   return fallback === 'bike' ? 'bike' : 'handcart';
@@ -184,7 +194,7 @@ function resolveVehicle(snapshot: ChapterSnapshot, sceneSnapshot: GameSnapshot |
 
 /** Chooses the pose to present: active leg first, legacy cart snapshot second. */
 function resolveVehiclePose(
-  snapshot: ChapterSnapshot,
+  snapshot: ChapterMapSnapshot,
   sceneSnapshot: GameSnapshot | null,
 ): ChapterVehiclePose {
   const vehicle = resolveVehicle(snapshot, sceneSnapshot);
@@ -219,8 +229,27 @@ function resolveVehiclePose(
   return { ...DEPOT_FALLBACK, headingRad: 0, vehicle, moving: false };
 }
 
-export function createChapterScene(options: WaterfrontSceneOptions): ChapterScene {
-  const { canvas, callbacks } = options;
+function buildParcelPile(scene: THREE.Scene, factory: PrimitiveFactory): THREE.Object3D[] {
+  const boxes: THREE.Object3D[] = [];
+  for (let layer = 0; layer < 5; layer += 1) {
+    for (let slot = 0; slot < 12 - layer * 2; slot += 1) {
+      const x = 3.6 + (slot % 4) * .95 + layer * .12;
+      const z = 3.7 + Math.floor(slot / 4) * .94 + layer * .09;
+      const box = factory.box(.88, .56, .85, slot % 3 === 0 ? 0xc68a55 : 0xb47744);
+      box.position.set(x, groundAt(x, z) + .28 + layer * .56, z);
+      box.castShadow = true;
+      const tape = factory.box(.17, .019, .85, 0xe4b779);
+      tape.position.y = .28;
+      box.add(tape);
+      scene.add(box);
+      boxes.push(box);
+    }
+  }
+  return boxes;
+}
+
+export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
+  const { canvas, callbacks, parcelStops } = options;
 
   // Chapter terraces must exist before any layer samples terrainHeight.
   applyChapterTerrain();
@@ -240,7 +269,7 @@ export function createChapterScene(options: WaterfrontSceneOptions): ChapterScen
     direction: CAMERA_DIRECTION,
     center: CHAPTER_FRAMING.center,
     radius: CHAPTER_FRAMING.radius,
-    padding: 1.0,
+    padding: parcelStops ? .81 : 1,
     targetDrop: 0,
     minDistance: 32,
     maxDistance: 230,
@@ -249,13 +278,17 @@ export function createChapterScene(options: WaterfrontSceneOptions): ChapterScen
   });
   const { scene, camera, renderer } = stage;
   const projected = new THREE.Vector3();
-  const districtLabels = DISTRICT_LABELS.map(({ name, color, x, z }) => {
+  const labels: readonly { name: string; x: number; z: number; color: string; id?: string }[] = parcelStops
+    ? parcelStops.map(({ id, name }) => ({ id, name, color: '', ...requireChapterAnchor(id).position }))
+    : DISTRICT_LABELS;
+  const districtLabels = labels.map(({ id, name, color, x, z }) => {
     const node = document.createElement('span');
-    node.className = 'map-district';
+    node.className = id ? 'parcel-stop' : 'map-district';
     node.dataset.district = color;
     node.textContent = name;
     canvas.parentElement?.append(node);
-    return { node, point: new THREE.Vector3(x, groundAt(x, z) + 1.2, z) };
+    const height = id === 'lighthouse' ? 9 : id ? 5 : 1.2;
+    return { id, node, point: new THREE.Vector3(x, groundAt(x, z) + height, z) };
   });
   let mapWidth = 1;
   let mapHeight = 1;
@@ -275,7 +308,7 @@ export function createChapterScene(options: WaterfrontSceneOptions): ChapterScen
     bag,
     factory,
     anisotropy: stage.anisotropy,
-    signKicker: 'Parcels · the first lift',
+    signKicker: parcelStops ? 'Town delivery depot' : 'Parcels · the first lift',
   });
   const town = buildChapterTown({
     scene,
@@ -288,8 +321,10 @@ export function createChapterScene(options: WaterfrontSceneOptions): ChapterScen
     bag,
     factory,
     stage.anisotropy,
+    parcelStops ? new Set(parcelStops.map(({ id }) => id)) : undefined,
   );
-  const lift = buildChapterLift(scene, bag, factory, stage.anisotropy);
+  const parcelPile = parcelStops ? buildParcelPile(scene, factory) : [];
+  const lift = parcelStops ? null : buildChapterLift(scene, bag, factory, stage.anisotropy);
   const vehicle = buildChapterVehicle(scene, bag, factory);
   const route: RouteRenderer = createRouteRenderer({
     scene,
@@ -378,7 +413,7 @@ export function createChapterScene(options: WaterfrontSceneOptions): ChapterScen
     }
     const marker = pickMarker(event);
     setHovered(marker);
-    if (marker === null || !marker.state.selectable) return;
+    if (parcelStops || marker === null || !marker.state.selectable) return;
     callbacks.onDestinationSelect(marker.storeId);
   };
 
@@ -400,7 +435,7 @@ export function createChapterScene(options: WaterfrontSceneOptions): ChapterScen
   canvas.addEventListener('pointercancel', onPointerCancel);
   canvas.addEventListener('pointerleave', onPointerLeave);
 
-  const update = (snapshot: ChapterSnapshot, deltaMs: number): void => {
+  const update: ChapterScene['update'] = (snapshot, deltaMs, parcelView) => {
     if (disposed) return;
     const deltaSeconds = THREE.MathUtils.clamp(deltaMs, 0, MAX_FRAME_DELTA_MS) / 1000;
     elapsedSeconds += deltaSeconds;
@@ -410,8 +445,15 @@ export function createChapterScene(options: WaterfrontSceneOptions): ChapterScen
     depot.update(elapsedSeconds, deltaSeconds);
     town.update(elapsedSeconds, deltaSeconds);
     markers.update(snapshot, elapsedSeconds, deltaSeconds);
-    lift.update(snapshot, elapsedSeconds, deltaSeconds);
-    vehicle.update(resolveVehiclePose(snapshot, sceneSnapshot), deltaSeconds);
+    lift?.update(snapshot, elapsedSeconds, deltaSeconds);
+    const pose = resolveVehiclePose(snapshot, sceneSnapshot);
+    vehicle.update(parcelView?.walking ? { ...pose, vehicle: 'walk' } : pose, deltaSeconds);
+    if (parcelView) {
+      const boxes = Math.ceil(parcelPile.length * parcelView.stock);
+      for (let index = 0; index < parcelPile.length; index += 1) {
+        parcelPile[index].visible = index < boxes;
+      }
+    }
 
     // The active city leg wins; otherwise show the selected plan preview.
     const activeLeg = snapshot.activeLeg ?? null;
@@ -431,7 +473,7 @@ export function createChapterScene(options: WaterfrontSceneOptions): ChapterScen
     route.update(elapsedSeconds, deltaSeconds);
 
     const hovered = pointer.hovered;
-    const cursor = hovered !== null && hovered.state.selectable ? 'pointer' : '';
+    const cursor = !parcelStops && hovered !== null && hovered.state.selectable ? 'pointer' : '';
     if (cursor !== lastCursor) {
       canvas.style.cursor = cursor;
       lastCursor = cursor;
@@ -439,7 +481,8 @@ export function createChapterScene(options: WaterfrontSceneOptions): ChapterScen
 
     stage.update(deltaSeconds);
     renderer.render(scene, camera);
-    for (const { node, point } of districtLabels) {
+    for (const { id, node, point } of districtLabels) {
+      if (id) node.classList.toggle('is-next', snapshot.orders[0]?.stopId === id);
       projected.copy(point).project(camera);
       node.hidden = Math.abs(projected.x) > 1.1 || Math.abs(projected.y) > 1.1 || Math.abs(projected.z) > 1;
       if (!node.hidden) {

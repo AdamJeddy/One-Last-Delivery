@@ -1,7 +1,8 @@
 const params = new URLSearchParams(window.location.search);
 
 const waterfront = params.get('chapter') === 'waterfront';
-const entry = waterfront ? import('./main') : import('./chapter-main');
+const firstLift = params.get('chapter') === 'first-lift';
+const entry = waterfront ? import('./main') : firstLift ? import('./chapter-main') : import('./parcel-main');
 
 void entry.catch((error: unknown) => {
   console.error('Could not open One Last Delivery', error);
@@ -13,6 +14,6 @@ void entry.catch((error: unknown) => {
   detail.textContent = 'Reload, or try a browser with WebGL and hardware acceleration enabled.';
   const link = document.createElement('a');
   link.href = waterfront ? './' : '?chapter=waterfront';
-  link.textContent = waterfront ? 'Open The First Lift' : 'Try the waterfront demo';
+  link.textContent = waterfront ? 'Open One Last Delivery' : 'Try the waterfront demo';
   app.replaceChildren(title, detail, link);
 });

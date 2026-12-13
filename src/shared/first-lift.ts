@@ -21,11 +21,13 @@ export const STORES = [
 export type StopId = typeof STORES[number]['id'];
 
 export const CHAPTER_ANCHORS: readonly WorldAnchor[] = [
-  ...WORLD_ANCHORS.map((anchor) => anchor.id === 'lighthouse'
-    ? { ...anchor, position: { x: 26, y: 7.4, z: -30 } }
-    : anchor),
+  ...WORLD_ANCHORS.map((anchor) => {
+    if (anchor.id === 'fish-market') return { ...anchor, position: { x: -34, y: 0.4, z: 9 } };
+    if (anchor.id === 'lighthouse') return { ...anchor, position: { x: 32, y: 7.4, z: -35 } };
+    return anchor;
+  }),
   { id: 'chandlery', name: 'Chandlery', kind: 'destination', position: { x: -15, y: .25, z: 5 } },
-  { id: 'bakery', name: 'Bakery', kind: 'destination', position: { x: -4, y: 2.0, z: -15 } },
+  { id: 'bakery', name: 'Bakery', kind: 'destination', position: { x: -4, y: 2.8, z: -19 } },
   { id: 'general-store', name: 'General Store', kind: 'destination', position: { x: -12, y: 2.4, z: -16 } },
   { id: 'post-office', name: 'Post Office', kind: 'destination', position: { x: 14, y: 7.0, z: -31 } },
   { id: 'market-landing', name: 'Market Square', kind: 'waypoint', position: { x: -7.8, y: 2.1, z: -12 } },

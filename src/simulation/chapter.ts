@@ -588,6 +588,12 @@ function buildPathLeg(
   return { leg, usedStairs: path.kinds.includes('stairs') };
 }
 
+export function parcelTrip(from: string, to: string, vehicle: VehicleKind): ChapterLeg {
+  const trip = buildPathLeg(from, to, edgeKindsForVehicle(vehicle), vehicle, 'stop', null);
+  if (trip === null) throw new Error(`No delivery path from ${from} to ${to}`);
+  return chapterLegView(trip.leg);
+}
+
 function buildLiftLeg(landing: Landing, orderId: string): RunLegSpec {
   const site = requireLanding(landing);
   const points = Object.freeze([anchorPosition(DEPOT_ANCHOR_ID), anchorPosition(site.anchorId)]);

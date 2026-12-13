@@ -22,6 +22,8 @@ import {
 } from './chapter-layout';
 import { damp, type DisposableBag } from './utils';
 
+type MarkerSnapshot = Pick<ChapterSnapshot, 'orders' | 'selected' | 'stage'>;
+
 export interface ChapterMarkerState {
   selectable: boolean;
   selected: boolean;
@@ -40,7 +42,7 @@ export interface ChapterMarker {
 export interface ChapterMarkerLayer {
   readonly markers: readonly ChapterMarker[];
   readonly hitTargets: readonly THREE.Object3D[];
-  update(snapshot: ChapterSnapshot, elapsedSeconds: number, deltaSeconds: number): void;
+  update(snapshot: MarkerSnapshot, elapsedSeconds: number, deltaSeconds: number): void;
   setHovered(marker: ChapterMarker | null): void;
   markerForObject(object: THREE.Object3D): ChapterMarker | null;
 }
@@ -596,7 +598,7 @@ function createStoreMarker(
 }
 
 /** Maps orders onto the six markers; unknown store ids are ignored defensively. */
-function applyOrderState(marker: StoreMarkerInternal, snapshot: ChapterSnapshot): void {
+function applyOrderState(marker: StoreMarkerInternal, snapshot: MarkerSnapshot): void {
   const orders = snapshot.orders ?? [];
   const selectedIds = new Set(snapshot.selected ?? []);
   let waiting = 0;
@@ -624,6 +626,7 @@ function animateMarker(
   marker: StoreMarkerInternal,
   elapsedSeconds: number,
   deltaSeconds: number,
+  showNameplate: boolean,
 ): void {
   const { state } = marker;
   const active = state.selected || state.delivering;
@@ -656,9 +659,9 @@ function animateMarker(
   const glowScale = marker.glowBaseScale * marker.scale * pulse;
   marker.glow.scale.set(glowScale, glowScale, 1);
 
-  const showLabel = selectable || active || hovered;
+  const showLabel = showNameplate && (selectable || active || hovered);
   const targetLabelOpacity = showLabel ? 1 : 0;
-  marker.label.visible = showLabel || marker.labelOpacity > 0.02;
+  marker.label.visible = showNameplate && (showLabel || marker.labelOpacity > 0.02);
   marker.labelOpacity = damp(marker.labelOpacity, targetLabelOpacity, 8, deltaSeconds);
   marker.labelMaterial.opacity = marker.labelOpacity;
   marker.labelMaterial.color.copy(active ? marker.accent : WHITE);
@@ -699,13 +702,16 @@ export function buildChapterMarkers(
   bag: DisposableBag,
   factory: PrimitiveFactory,
   anisotropy: number,
+  stops?: ReadonlySet<string>,
 ): ChapterMarkerLayer {
   const glowTexture = bag.add(createGlowTexture());
   const markers: StoreMarkerInternal[] = [];
   const markerByObject = new Map<THREE.Object3D, StoreMarkerInternal>();
 
   for (let index = 0; index < STORE_LAYOUTS.length; index += 1) {
-    const marker = createStoreMarker(factory, bag, STORE_LAYOUTS[index]!, index, glowTexture, anisotropy);
+    const layout = STORE_LAYOUTS[index];
+    if (stops && !stops.has(layout.id)) continue;
+    const marker = createStoreMarker(factory, bag, layout, index, glowTexture, anisotropy);
     for (const puff of marker.smoke) bag.add(puff.material);
     markers.push(marker);
     scene.add(marker.root);
@@ -722,10 +728,10 @@ export function buildChapterMarkers(
     markers,
     hitTargets,
 
-    update(snapshot: ChapterSnapshot, elapsedSeconds: number, deltaSeconds: number): void {
+    update(snapshot: MarkerSnapshot, elapsedSeconds: number, deltaSeconds: number): void {
       for (const marker of markers) {
         applyOrderState(marker, snapshot);
-        animateMarker(marker, elapsedSeconds, deltaSeconds);
+        animateMarker(marker, elapsedSeconds, deltaSeconds, !stops);
       }
     },
 

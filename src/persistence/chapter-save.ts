@@ -1,9 +1,9 @@
 const SAVE_KEY = 'one-last-delivery-first-lift-v1';
 const VERSION = 1;
 
-export function readChapterSave(): unknown {
+export function readChapterSave(key = SAVE_KEY): unknown {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(key);
     if (raw === null) return undefined;
     const record: unknown = JSON.parse(raw);
     if (typeof record === 'object' && record !== null && 'version' in record &&
@@ -16,13 +16,13 @@ export function readChapterSave(): unknown {
   return undefined;
 }
 
-export function createChapterSaveWriter(): (game: unknown) => boolean {
+export function createChapterSaveWriter(key = SAVE_KEY): (game: unknown) => boolean {
   let lastSaved = '';
   return (game) => {
     try {
       const serialized = JSON.stringify({ version: VERSION, game });
       if (serialized !== lastSaved) {
-        localStorage.setItem(SAVE_KEY, serialized);
+        localStorage.setItem(key, serialized);
         lastSaved = serialized;
       }
       return true;

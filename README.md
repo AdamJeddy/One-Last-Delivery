@@ -1,8 +1,10 @@
 # One Last Delivery
 
-A browser incremental game about delivering parcels in a steep seaside town. Start with a handcart at the waterfront and build a delivery network that can carry one final parcel to the summit observatory.
+A 3D browser incremental game about clearing a depot full of parcels in a hillside town.
 
-Run `npm ci` followed by `npm run dev` and open the URL printed by Vite. **The First Lift** starts with a Fish Market order. Batch orders, compare vehicle routes, and choose a lift landing to finish the chapter. Progress saves in the current browser. Add `?chapter=waterfront` to play the earlier eight-parcel demo.
+Run `npm ci` followed by `npm run dev` and open the URL printed by Vite. The default **Parcel Shift** starts on foot with 120 parcels at the depot. Deliver them to three stops across town and unlock the handcart and cargo bike as you go. Progress saves in the current browser.
+
+Add `?chapter=first-lift` to open **The First Lift** with its existing save, or `?chapter=waterfront` for the earlier eight-parcel demo.
 
 - [Game concept](docs/game-concept.md) describes the core loop, the town, and what makes route building interesting.
 - [Progression and pacing](docs/progression-and-pacing.md) maps the campaign, estimates stage lengths, and scopes the first playable slice.

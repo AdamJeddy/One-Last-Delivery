@@ -22,7 +22,7 @@ export interface ChapterVehiclePose {
   readonly y: number;
   readonly z: number;
   readonly headingRad: number;
-  readonly vehicle: VehicleKind;
+  readonly vehicle: VehicleKind | 'walk';
   readonly moving: boolean;
 }
 
@@ -36,6 +36,31 @@ const TELEPORT_SNAP_DISTANCE_M = 24;
 const SHADOW_OPACITY_IDLE = 0.52;
 const SHADOW_OPACITY_MOVING = 0.42;
 
+function buildWalker(factory: PrimitiveFactory) {
+  const group = new THREE.Group();
+  const body = new THREE.Group();
+  group.add(body);
+  const coat = factory.box(.83, 1.12, .55, 0xEAB642);
+  coat.position.y = 1.38;
+  const head = factory.sphere(.32, 10, 8, 0xBC835D);
+  head.position.y = 2.13;
+  const cap = factory.box(.71, .19, .73, 0x293e57);
+  cap.position.set(0, 2.33, .04);
+  const parcel = factory.box(.71, .55, .52, 0xa96e41);
+  parcel.position.set(0, 1.32, .56);
+  body.add(coat, head, cap, parcel);
+  const legs = [-.23, .23].map((x) => {
+    const leg = new THREE.Group();
+    leg.position.set(x, .88, 0);
+    const boot = factory.box(.29, .82, .34, 0x283644);
+    boot.position.set(0, -.42, .04);
+    leg.add(boot);
+    group.add(leg);
+    return leg;
+  });
+  return { group, body, legs };
+}
+
 export function buildChapterVehicle(
   scene: THREE.Scene,
   bag: DisposableBag,
@@ -47,6 +72,8 @@ export function buildChapterVehicle(
 
   const handcart: VehicleModel = buildHandcartModel(factory);
   const bike: VehicleModel = buildCargoBikeModel(factory);
+  const walker = buildWalker(factory);
+  root.add(walker.group);
   root.add(handcart.group);
   root.add(bike.group);
   bike.group.visible = false;
@@ -82,14 +109,15 @@ export function buildChapterVehicle(
   let pitchState = 0;
   let leanState = 0;
   let initialised = false;
-  let activeVehicle: VehicleKind | null = null;
+  let activeVehicle: ChapterVehiclePose['vehicle'] | null = null;
 
-  const setVehicle = (vehicle: VehicleKind): void => {
+  const setVehicle = (vehicle: ChapterVehiclePose['vehicle']): void => {
     if (vehicle === activeVehicle) return;
     activeVehicle = vehicle;
     handcart.group.visible = vehicle === 'handcart';
     bike.group.visible = vehicle === 'bike';
-    shadow.scale.setScalar(vehicle === 'handcart' ? handcart.shadowScale : bike.shadowScale);
+    walker.group.visible = vehicle === 'walk';
+    shadow.scale.setScalar(vehicle === 'walk' ? .55 : vehicle === 'handcart' ? handcart.shadowScale : bike.shadowScale);
     handcart.body.position.set(0, 0, 0);
     handcart.body.rotation.set(0, 0, 0);
     bike.body.position.set(0, 0, 0);
@@ -151,7 +179,7 @@ export function buildChapterVehicle(
       root.rotation.y = displayHeading;
 
       const isMoving = pose.moving && !snapToTarget;
-      const activeBody = activeVehicle === 'bike' ? bike.body : handcart.body;
+      const activeBody = activeVehicle === 'walk' ? walker.body : activeVehicle === 'bike' ? bike.body : handcart.body;
       if (isMoving) {
         bobTime += delta;
         activeBody.position.y = Math.sin(bobTime * 11) * 0.035;
@@ -168,6 +196,9 @@ export function buildChapterVehicle(
           ? THREE.MathUtils.clamp((-headingChange / delta) * 0.03, -0.26, 0.26)
           : 0;
       leanState = damp(leanState, targetLean, 11, delta);
+      const stride = isMoving && activeVehicle === 'walk' ? Math.sin(bobTime * 11) * .64 : 0;
+      walker.legs[0].rotation.x = stride;
+      walker.legs[1].rotation.x = -stride;
       activeBody.rotation.z = rollState + leanState;
       activeBody.rotation.x = pitchState;
 

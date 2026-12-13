@@ -18,8 +18,10 @@ import type { PrimitiveFactory } from './primitives';
 import { createGlowTexture, createLabelTexture } from './textures';
 import { clamp01, damp, type DisposableBag } from './utils';
 
+type LiftSnapshot = Pick<ChapterSnapshot, 'activeLeg' | 'landing' | 'stage' | 'liftReady' | 'canRelocate' | 'progress' | 'activity'>;
+
 export interface ChapterLiftLayer {
-  update(snapshot: ChapterSnapshot, elapsedSeconds: number, deltaSeconds: number): void;
+  update(snapshot: LiftSnapshot, elapsedSeconds: number, deltaSeconds: number): void;
 }
 
 interface WinchStation {
@@ -491,7 +493,7 @@ export function buildChapterLift(
   };
 
   return {
-    update(snapshot: ChapterSnapshot, elapsedSeconds: number, deltaSeconds: number): void {
+    update(snapshot: LiftSnapshot, elapsedSeconds: number, deltaSeconds: number): void {
       const leg = snapshot.activeLeg ?? null;
       const liftLeg = leg !== null && leg.mode === 'lift';
       const placedLanding = snapshot.landing ?? null;
