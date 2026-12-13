@@ -25,7 +25,8 @@ mount.innerHTML = `
     <span id="courier-bearing" aria-hidden="true">↑</span>
     <span id="courier-destination"></span>
   </div>
-  <section class="courier-actions" aria-label="Parcel controls">
+  <aside id="courier-tip" role="status" hidden></aside>
+  <section class="courier-actions"  aria-label="Parcel controls">
     <p id="courier-load" aria-live="polite"></p>
     <button id="courier-interact" type="button" hidden></button>
     <button id="courier-upgrade" type="button" hidden></button>
@@ -48,6 +49,8 @@ mount.innerHTML = `
 
 const canvas = mount.querySelector<HTMLCanvasElement>('canvas')!;
 const intro = mount.querySelector<HTMLElement>('.courier-start')!;
+const tip = mount.querySelector<HTMLElement>('#courier-tip')!;
+const touch = matchMedia('(pointer: coarse)');
 const score = mount.querySelector<HTMLElement>('#courier-score')!;
 const bearing = mount.querySelector<HTMLElement>('#courier-bearing')!;
 const destination = mount.querySelector<HTMLElement>('#courier-destination')!;
@@ -160,10 +163,31 @@ function render(delta: number): void {
   text(load, state.complete ? 'Shift complete' : state.carrying
     ? `Carrying ${state.carrying} ${state.carrying === 1 ? 'parcel' : 'parcels'} · ${state.gear.name}`
     : state.canUpgrade && state.next ? `${state.next.name} unlocked` : state.gear.name);
-  interact.hidden = !state.nearby;
-  text(interact, state.carrying ? 'Drop off [E]' : 'Pick up [E]');
-  upgrade.hidden = !state.canUpgrade;
-  if (state.canUpgrade && state.next) text(upgrade, `Use ${state.next.name.toLowerCase()} [Q]`);
+  const quantity = state.carrying || Math.min(state.gear.capacity, state.stop.through - state.delivered);
+  const parcels = quantity === 1 ? '1 parcel' : quantity + ' parcels';
+  const action = state.carrying ? 'Drop off' : 'Pick up';
+  const key = touch.matches ? 'Tap' : 'Press E';
+  let hint = '';
+  if (state.nearby) {
+    hint = key + ' to ' + action.toLowerCase() + ' ' + parcels + ' for ' + state.stop.name;
+    if (state.canUpgrade && state.next) {
+      hint += ' · ' + (touch.matches ? 'Tap upgrade' : 'Q to upgrade') + ' for ' + state.next.capacity + ' per trip';
+    }
+  } else if (!state.complete && distance <= 7) {
+    hint = state.carrying ? 'Step onto the delivery mat at ' + state.stop.name : 'Walk to the taped boxes beside the depot';
+  } else if (!state.complete && !state.carrying) {
+    const here = PARCEL_STOPS.find(({ id }) => {
+      const door = deliveryDoor(id);
+      return Math.hypot(door.x - state.x, door.z - state.z) <= 3;
+    });
+    if (here) hint = 'Empty hands · Follow the arrow back to the depot';
+  }
+  tip.hidden = !hint || !started;
+  text(tip, hint);
+  interact.hidden = !state.nearby || !started;
+  text(interact, action + (touch.matches ? '' : ' [E]'));
+  upgrade.hidden = !state.canUpgrade || !started;
+  if (state.canUpgrade && state.next) text(upgrade, `Use ${state.next.name.toLowerCase()}${touch.matches ? '' : ' [Q]'}`);
 
   const routeId = state.carrying ? `${state.stop.id}:${state.gear.vehicle}` : '';
   if (routeId !== guideId) {

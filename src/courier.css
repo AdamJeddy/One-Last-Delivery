@@ -103,3 +103,19 @@
   }
   .courier-actions p { font-size: 12px; text-align: right; }
 }
+
+#courier-tip {
+  position: absolute;
+  left: 50%;
+  top: 61%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: min(92vw, 420px);
+  padding: 8px 13px;
+  background: #14242df5;
+  border-bottom: 3px solid #f4c36e;
+  color: #fff4d7;
+  font-weight: 650;
+  text-align: center;
+  pointer-events: none;
+}

@@ -441,14 +441,19 @@ function createStoreMarker(
   const door = deliveryDoor(layout.id);
   const doorGround = groundAt(door.x, door.z);
   const apron = new THREE.Mesh(
-    factory.boxGeometry(1.6, 0.14, 1.2),
-    factory.standard(0x9a9285, { roughness: 0.95 }),
+    factory.boxGeometry(1.8, 0.14, 1.3),
+    factory.standard(0x234c51, { roughness: 0.95 }),
   );
   apron.position.set(doorX, doorGround - groundY + 0.06, doorZ);
   apron.castShadow = false;
   apron.receiveShadow = true;
   if (layout.id === 'fish-market') apron.position.y += .3;
   root.add(apron);
+  for (const side of [-1, 1]) {
+    const stripe = factory.box(.09, .015, 1.25, 0xffc05c);
+    stripe.position.set(doorX + side * .79, apron.position.y + .078, doorZ);
+    root.add(stripe);
+  }
 
   const doorGlowMaterial = bag.add(
     new THREE.MeshBasicMaterial({
