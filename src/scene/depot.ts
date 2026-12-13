@@ -250,7 +250,7 @@ function buildPierAndBoats(
   factory: PrimitiveFactory,
 ): BobbingBoat[] {
   const pierX = 7.4;
-  const deckY = 0.12;
+  const deckY = 0.13;
   const deck = factory.box(3.4, 0.18, 8.2, 0x96714a, { roughness: 0.95 });
   deck.position.set(pierX, deckY, COAST_Z + 4.8);
   scene.add(deck);

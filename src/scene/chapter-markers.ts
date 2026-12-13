@@ -449,6 +449,14 @@ function createStoreMarker(
   apron.receiveShadow = true;
   if (layout.id === 'fish-market') apron.position.y += .3;
   root.add(apron);
+  if (layout.id === 'lighthouse') {
+    const locker = factory.box(1.12, 1.25, .65, 0x23515a);
+    locker.position.set(0, apron.position.y + .6, doorZ - 1);
+    const slot = factory.box(.78, .13, .06, 0xf4c36e);
+    slot.position.set(0, .25, .34);
+    locker.add(slot);
+    root.add(locker);
+  }
   for (const side of [-1, 1]) {
     const stripe = factory.box(.09, .015, 1.25, 0xffc05c);
     stripe.position.set(doorX + side * .79, apron.position.y + .078, doorZ);

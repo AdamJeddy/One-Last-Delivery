@@ -232,6 +232,8 @@ function buildBalustrade(options: ChapterTownOptions, plaza: PlazaSpec, group: T
   const points: THREE.Vector3[] = [];
   // North arc only: the downhill side stays open for the roads and stairs.
   for (let index = 0; index <= count; index += 1) {
+    // Leave both shop entrances clear along the market rim.
+    if (plaza.id === 'market-plaza' && (index < 4 || index > 8)) continue;
     const angle = Math.PI + (Math.PI * index) / count;
     const x = plaza.center.x + Math.cos(angle) * radius;
     const z = plaza.center.z + Math.sin(angle) * radius;
@@ -348,7 +350,7 @@ function buildLamp(
 function plantTrees(options: ChapterTownOptions, group: THREE.Group): void {
   const groves = [
     { color: 0x9d5f37, points: [[-20, -12], [-18, -13.8], [-16, -22], [-12, -23], [-8, -22]] },
-    { color: 0x315f55, points: [[4, -30], [7, -34], [10, -35], [29, -25], [31, -27], [29, -33]] },
+    { color: 0x315f55, points: [[4, -30], [7, -34], [10, -35], [35, -25], [37, -29], [36, -35]] },
   ];
   for (const { color, points } of groves) {
     for (const [x, z] of points) {

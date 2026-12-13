@@ -151,7 +151,7 @@ interface CloudAnimation {
 
 function createTerrain(options: EnvironmentOptions): void {
   const { scene, bag } = options;
-  const geometry = new THREE.PlaneGeometry(190, 150, 76, 60);
+  const geometry = new THREE.PlaneGeometry(190, 150, 190, 150);
   geometry.rotateX(-Math.PI / 2);
 
   const position = geometry.getAttribute('position') as THREE.BufferAttribute;

@@ -237,7 +237,7 @@ function resolveVehiclePose(
   return { ...DEPOT_FALLBACK, headingRad: 0, vehicle, moving: false };
 }
 
-function buildParcelPile(scene: THREE.Scene, factory: PrimitiveFactory): THREE.Object3D[] {
+export function buildParcelPile(scene: THREE.Scene, factory: PrimitiveFactory): THREE.Object3D[] {
   const boxes: THREE.Object3D[] = [];
   for (let layer = 0; layer < 5; layer += 1) {
     for (let slot = 0; slot < 12 - layer * 2; slot += 1) {

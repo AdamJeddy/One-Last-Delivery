@@ -337,7 +337,7 @@ export const CHAPTER_ROADS: readonly RoadSpec[] = [
   },
   {
     id: 'terrace-lighthouse',
-    points: [TERRACE_LANDING, { x: 23.0, z: -28.6 }, shifted(LIGHTHOUSE, -0.8, 1.8)],
+    points: [TERRACE_LANDING, { x: 25, z: -29 }, shifted(LIGHTHOUSE, -1.1, 3.1)],
     width: 2.2,
     color: 0xc4b28e,
     lift: 0.075,

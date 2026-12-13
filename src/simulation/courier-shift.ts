@@ -16,7 +16,7 @@ const buildings = CHAPTER_ANCHORS
     left: position.x - (id === 'lighthouse' ? 1.3 : 1.8),
     right: position.x + (id === 'lighthouse' ? 1.3 : 1.8),
     back: position.z - 1.5,
-    front: position.z + 1.25,
+    front: position.z + (id === 'lighthouse' ? 2.45 : 1.65),
   }));
 
 const obstacles = [
