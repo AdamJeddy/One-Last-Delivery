@@ -401,6 +401,18 @@ const STORE_ROTATION: Record<StoreKind, number> = {
   lighthouse: -0.35,
 };
 
+export function deliveryDoor(id: string): { x: number; z: number } {
+  const layout = STORE_LAYOUTS.find((store) => store.id === id);
+  if (!layout) throw new Error(`Unknown delivery door: ${id}`);
+  const { x, z } = requireChapterAnchor(id).position;
+  const { x: doorX, z: doorZ } = layout.doorOffset;
+  const rotation = STORE_ROTATION[layout.kind];
+  return {
+    x: x + doorX * Math.cos(rotation) + doorZ * Math.sin(rotation),
+    z: z - doorX * Math.sin(rotation) + doorZ * Math.cos(rotation),
+  };
+}
+
 function createStoreMarker(
   factory: PrimitiveFactory,
   bag: DisposableBag,

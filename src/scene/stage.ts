@@ -39,6 +39,7 @@ export interface SceneStageOptions {
   readonly targetDrop: number;
   readonly minDistance: number;
   readonly maxDistance: number;
+  readonly firstPerson?: boolean;
   readonly minPolarAngle: number;
   readonly maxPolarAngle: number;
 }
@@ -81,6 +82,7 @@ export function createSceneStage(options: SceneStageOptions): SceneStage {
   const camera = new THREE.PerspectiveCamera(options.baseFov, 16 / 9, options.cameraNear, options.cameraFar);
 
   const controls = new OrbitControls(camera, options.canvas);
+  controls.enabled = !options.firstPerson;
   controls.enableDamping = true;
   controls.dampingFactor = 0.075;
   controls.enablePan = false;
@@ -154,6 +156,11 @@ export function createSceneStage(options: SceneStageOptions): SceneStage {
 
     const aspect = safeWidth / safeHeight;
     camera.aspect = aspect;
+    if (options.firstPerson) {
+      camera.fov = aspect < 0.85 ? 76 : 62;
+      camera.updateProjectionMatrix();
+      return;
+    }
     const portraitBlend = THREE.MathUtils.clamp((1.15 - aspect) / 0.65, 0, 1);
     camera.fov = THREE.MathUtils.lerp(options.baseFov, options.portraitFov, portraitBlend);
     camera.updateProjectionMatrix();
@@ -168,7 +175,7 @@ export function createSceneStage(options: SceneStageOptions): SceneStage {
   };
 
   const update = (deltaSeconds: number): void => {
-    if (disposed) return;
+    if (disposed || options.firstPerson) return;
     controls.update(deltaSeconds);
   };
 

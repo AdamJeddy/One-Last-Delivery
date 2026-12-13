@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { createCourierShift } from './courier-shift';
+
+const fishDoor = () => ({ x: -33, z: 11.3 });
+
+describe('first-person courier', () => {
+  it('requires walking to the pile and to the delivery door', () => {
+    const game = createCourierShift(fishDoor, undefined);
+    game.interact();
+    expect(game.snapshot().carrying).toBe(0);
+    game.move(0, -1, .1);
+    game.move(0, -1, .1);
+    game.interact();
+    expect(game.snapshot()).toMatchObject({ carrying: 1, stock: 119, delivered: 0 });
+    game.interact();
+    expect(game.snapshot().delivered).toBe(0);
+
+    for (let step = 0; step < 6; step += 1) game.move(0, 1, .1);
+    for (let step = 0; step < 87; step += 1) game.move(-1, 0, .1);
+    game.interact();
+    expect(game.snapshot()).toMatchObject({ carrying: 0, stock: 119, delivered: 1 });
+    game.interact();
+    expect(game.snapshot().delivered).toBe(1);
+  });
+
+  it('restores a carried load and only upgrades at the depot between trips', () => {
+    const game = createCourierShift(fishDoor, { delivered: 3, x: 5.3, z: 7.1, carrying: 1 });
+    game.upgrade();
+    const restored = createCourierShift(fishDoor, game.serialize());
+    expect(restored.snapshot()).toMatchObject({ carrying: 1, canUpgrade: false, gear: { capacity: 1 } });
+    const empty = createCourierShift(fishDoor, { delivered: 3, x: 5.3, z: 7.1 });
+    expect(empty.snapshot().canUpgrade).toBe(true);
+    empty.upgrade();
+    empty.interact();
+    expect(empty.snapshot()).toMatchObject({ carrying: 6, stock: 111 });
+  });
+
+  it('keeps the player out of the water and warehouse', () => {
+    const game = createCourierShift(fishDoor, { x: 0, z: 1 });
+    for (let step = 0; step < 10; step += 1) game.move(0, -1, .1);
+    expect(game.snapshot().z).toBeGreaterThanOrEqual(-.55);
+    for (let step = 0; step < 40; step += 1) game.move(0, 1, .1);
+    expect(game.snapshot().z).toBeLessThanOrEqual(11.25);
+  });
+});

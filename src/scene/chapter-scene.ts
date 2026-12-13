@@ -43,6 +43,7 @@ import { buildEnvironment } from './terrain';
 import { DisposableBag } from './utils';
 
 export interface ChapterSceneOptions extends WaterfrontSceneOptions {
+  readonly firstPerson?: boolean;
   readonly parcelStops?: readonly { readonly id: string; readonly name: string }[];
 }
 
@@ -51,8 +52,15 @@ export type ChapterMapSnapshot = Pick<ChapterSnapshot,
   'activeLeg' | 'progress' | 'landing' | 'liftReady' | 'canRelocate' | 'stage'
 > & { readonly scene?: GameSnapshot };
 
+interface ParcelSceneView {
+  walking: boolean;
+  stock: number;
+  eye?: { readonly x: number; readonly z: number; readonly yaw: number; readonly pitch: number };
+  carrying?: boolean;
+}
+
 export interface ChapterScene {
-  update(snapshot: ChapterMapSnapshot, deltaMs: number, parcelView?: { walking: boolean; stock: number }): void;
+  update(snapshot: ChapterMapSnapshot, deltaMs: number, parcelView?: ParcelSceneView): void;
   resize(width: number, height: number): void;
   dispose(): void;
 }
@@ -237,7 +245,7 @@ function buildParcelPile(scene: THREE.Scene, factory: PrimitiveFactory): THREE.O
       const z = 3.7 + Math.floor(slot / 4) * .94 + layer * .09;
       const box = factory.box(.88, .56, .85, slot % 3 === 0 ? 0xc68a55 : 0xb47744);
       box.position.set(x, groundAt(x, z) + .28 + layer * .56, z);
-      box.castShadow = true;
+      box.receiveShadow = false;
       const tape = factory.box(.17, .019, .85, 0xe4b779);
       tape.position.y = .28;
       box.add(tape);
@@ -249,7 +257,7 @@ function buildParcelPile(scene: THREE.Scene, factory: PrimitiveFactory): THREE.O
 }
 
 export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
-  const { canvas, callbacks, parcelStops } = options;
+  const { canvas, callbacks, parcelStops, firstPerson } = options;
 
   // Chapter terraces must exist before any layer samples terrainHeight.
   applyChapterTerrain();
@@ -264,7 +272,8 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     fogFar: FOG_FAR,
     baseFov: BASE_FOV,
     portraitFov: PORTRAIT_FOV,
-    cameraNear: 0.5,
+    cameraNear: firstPerson ? 0.05 : 0.5,
+    firstPerson,
     cameraFar: 900,
     direction: CAMERA_DIRECTION,
     center: CHAPTER_FRAMING.center,
@@ -277,6 +286,18 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     maxPolarAngle: 1.28,
   });
   const { scene, camera, renderer } = stage;
+  const carriedBox = firstPerson ? factory.box(.38, .31, .28, 0xb77b48, { castShadow: false, receiveShadow: false }) : null;
+  if (carriedBox) {
+    const tape = factory.box(.09, .012, .28, 0xe2bd86, { castShadow: false, receiveShadow: false });
+    tape.position.y = .155;
+    carriedBox.add(tape);
+    carriedBox.position.set(.31, -.28, -.66);
+    carriedBox.rotation.set(.14, -.16, -.08);
+    camera.add(carriedBox);
+    scene.add(camera);
+  }
+  const eyeTarget = new THREE.Vector3();
+  let eyeHeight: number | null = null;
   const projected = new THREE.Vector3();
   const labels: readonly { name: string; x: number; z: number; color: string; id?: string }[] = parcelStops
     ? parcelStops.map(({ id, name }) => ({ id, name, color: '', ...requireChapterAnchor(id).position }))
@@ -325,7 +346,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
   );
   const parcelPile = parcelStops ? buildParcelPile(scene, factory) : [];
   const lift = parcelStops ? null : buildChapterLift(scene, bag, factory, stage.anisotropy);
-  const vehicle = buildChapterVehicle(scene, bag, factory);
+  const vehicle = firstPerson ? null : buildChapterVehicle(scene, bag, factory);
   const route: RouteRenderer = createRouteRenderer({
     scene,
     bag,
@@ -429,11 +450,13 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     setHovered(null);
   };
 
-  canvas.addEventListener('pointerdown', onPointerDown);
-  canvas.addEventListener('pointermove', onPointerMove);
-  canvas.addEventListener('pointerup', onPointerUp);
-  canvas.addEventListener('pointercancel', onPointerCancel);
-  canvas.addEventListener('pointerleave', onPointerLeave);
+  if (!firstPerson) {
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerCancel);
+    canvas.addEventListener('pointerleave', onPointerLeave);
+  }
 
   const update: ChapterScene['update'] = (snapshot, deltaMs, parcelView) => {
     if (disposed) return;
@@ -447,7 +470,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     markers.update(snapshot, elapsedSeconds, deltaSeconds);
     lift?.update(snapshot, elapsedSeconds, deltaSeconds);
     const pose = resolveVehiclePose(snapshot, sceneSnapshot);
-    vehicle.update(parcelView?.walking ? { ...pose, vehicle: 'walk' } : pose, deltaSeconds);
+    vehicle?.update(parcelView?.walking ? { ...pose, vehicle: 'walk' } : pose, deltaSeconds);
     if (parcelView) {
       const boxes = Math.ceil(parcelPile.length * parcelView.stock);
       for (let index = 0; index < parcelPile.length; index += 1) {
@@ -480,9 +503,28 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     }
 
     stage.update(deltaSeconds);
+    const eye = parcelView?.eye;
+    if (eye) {
+      const groundEye = groundAt(eye.x, eye.z) + 1.7;
+      eyeHeight = eyeHeight === null ? groundEye : THREE.MathUtils.damp(eyeHeight, groundEye, 12, deltaSeconds);
+      camera.position.set(eye.x, eyeHeight, eye.z);
+      const horizontal = Math.cos(eye.pitch);
+      eyeTarget.set(
+        eye.x + Math.sin(eye.yaw) * horizontal,
+        eyeHeight + Math.sin(eye.pitch),
+        eye.z - Math.cos(eye.yaw) * horizontal,
+      );
+      camera.lookAt(eyeTarget);
+    }
+    if (carriedBox) carriedBox.visible = parcelView?.carrying === true;
     renderer.render(scene, camera);
     for (const { id, node, point } of districtLabels) {
-      if (id) node.classList.toggle('is-next', snapshot.orders[0]?.stopId === id);
+      const isNext = id !== undefined && snapshot.orders[0]?.stopId === id;
+      if (id) node.classList.toggle('is-next', isNext);
+      if (firstPerson && !isNext) {
+        node.hidden = true;
+        continue;
+      }
       projected.copy(point).project(camera);
       node.hidden = Math.abs(projected.x) > 1.1 || Math.abs(projected.y) > 1.1 || Math.abs(projected.z) > 1;
       if (!node.hidden) {

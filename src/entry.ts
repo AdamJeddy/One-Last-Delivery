@@ -2,7 +2,8 @@ const params = new URLSearchParams(window.location.search);
 
 const waterfront = params.get('chapter') === 'waterfront';
 const firstLift = params.get('chapter') === 'first-lift';
-const entry = waterfront ? import('./main') : firstLift ? import('./chapter-main') : import('./parcel-main');
+const entry = waterfront ? import('./main') : firstLift ? import('./chapter-main') : params.get('chapter') === 'parcels'
+  ? import('./parcel-main') : import('./courier-main');
 
 void entry.catch((error: unknown) => {
   console.error('Could not open One Last Delivery', error);

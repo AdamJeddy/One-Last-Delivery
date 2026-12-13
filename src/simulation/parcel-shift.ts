@@ -8,13 +8,13 @@ export const PARCEL_STOPS = [
   { id: 'lighthouse', name: 'Lighthouse Point', through: PARCEL_TOTAL },
 ] as const satisfies readonly { id: StopId; name: string; through: number }[];
 
-const GEAR = [
+export const PARCEL_GEAR = [
   { name: 'On foot', capacity: 1, unlock: 0, vehicle: 'handcart' },
   { name: 'Handcart', capacity: 6, unlock: 3, vehicle: 'handcart' },
   { name: 'Cargo bike', capacity: 20, unlock: 24, vehicle: 'bike' },
 ] as const satisfies readonly { name: string; capacity: number; unlock: number; vehicle: VehicleKind }[];
 
-function stopFor(delivered: number) {
+export function parcelStopFor(delivered: number) {
   return PARCEL_STOPS.find(({ through }) => delivered < through) ?? PARCEL_STOPS[2];
 }
 
@@ -25,16 +25,16 @@ export function createParcelShift(saved?: unknown) {
   let run: { count: number; outbound: ChapterLeg; inbound: ChapterLeg } | null = null;
 
   function plan(stop: StopId) {
-    const { vehicle, capacity } = GEAR[gear];
+    const { vehicle, capacity } = PARCEL_GEAR[gear];
     return {
-      count: Math.min(capacity, stopFor(delivered).through - delivered),
+      count: Math.min(capacity, parcelStopFor(delivered).through - delivered),
       outbound: parcelTrip('depot', stop, vehicle),
       inbound: parcelTrip(stop, 'depot', vehicle),
     };
   }
 
-  let next = plan(stopFor(delivered).id);
-  function refresh() { next = plan(stopFor(delivered).id); }
+  let next = plan(parcelStopFor(delivered).id);
+  function refresh() { next = plan(parcelStopFor(delivered).id); }
   function start() {
     if (run || delivered >= PARCEL_TOTAL) return;
     run = next;
@@ -43,7 +43,7 @@ export function createParcelShift(saved?: unknown) {
 
   if (saved && typeof saved === 'object' && 'delivered' in saved && 'gear' in saved &&
       typeof saved.delivered === 'number' && Number.isInteger(saved.delivered) && saved.delivered >= 0 && saved.delivered <= PARCEL_TOTAL &&
-      typeof saved.gear === 'number' && Number.isInteger(saved.gear) && GEAR[saved.gear]?.unlock <= saved.delivered) {
+      typeof saved.gear === 'number' && Number.isInteger(saved.gear) && PARCEL_GEAR[saved.gear]?.unlock <= saved.delivered) {
     delivered = saved.delivered;
     gear = saved.gear;
     refresh();
@@ -57,7 +57,7 @@ export function createParcelShift(saved?: unknown) {
   return {
     start,
     upgrade() {
-      if (run || delivered >= PARCEL_TOTAL || !(GEAR[gear + 1]?.unlock <= delivered)) return;
+      if (run || delivered >= PARCEL_TOTAL || !(PARCEL_GEAR[gear + 1]?.unlock <= delivered)) return;
       gear += 1;
       refresh();
     },
@@ -71,13 +71,13 @@ export function createParcelShift(saved?: unknown) {
       }
     },
     snapshot() {
-      const stop = stopFor(delivered);
+      const stop = parcelStopFor(delivered);
       const outbound = run !== null && elapsed < run.outbound.durationMs;
       const arrived = run && !outbound ? run.count : 0;
       const leg = run ? (outbound ? run.outbound : run.inbound) : null;
       const progress = run && leg ? (outbound ? elapsed : elapsed - run.outbound.durationMs) / leg.durationMs : 0;
       return {
-        stop, gear: GEAR[gear], nextGear: GEAR[gear + 1] as typeof GEAR[number] | undefined,
+        stop, gear: PARCEL_GEAR[gear], nextGear: PARCEL_GEAR[gear + 1] as typeof PARCEL_GEAR[number] | undefined,
         walking: gear === 0,
         count: next.count,
         delivered: delivered + arrived,

@@ -2,9 +2,9 @@
 
 A 3D browser incremental game about clearing a depot full of parcels in a hillside town.
 
-Run `npm ci` followed by `npm run dev` and open the URL printed by Vite. The default **Parcel Shift** starts on foot with 120 parcels at the depot. Deliver them to three stops across town and unlock the handcart and cargo bike as you go. Progress saves in the current browser.
+Run `npm ci` followed by `npm run dev` and open the URL printed by Vite. The first-person shift starts on foot with 120 parcels at the depot. Walk with **WASD**, look with the mouse, and press **E** near the depot pile or the marked delivery door to pick up or drop off parcels. On touch screens, hold the movement arrows and drag the view. Unlock the handcart and cargo bike by completing deliveries, then equip them at the depot with **Q**. Progress saves in the current browser.
 
-Add `?chapter=first-lift` to open **The First Lift** with its existing save, or `?chapter=waterfront` for the earlier eight-parcel demo.
+Add `?chapter=parcels` for the overhead dispatch prototype, `?chapter=first-lift` to open **The First Lift** with its existing save, or `?chapter=waterfront` for the earlier eight-parcel demo.
 
 - [Game concept](docs/game-concept.md) describes the core loop, the town, and what makes route building interesting.
 - [Progression and pacing](docs/progression-and-pacing.md) maps the campaign, estimates stage lengths, and scopes the first playable slice.
