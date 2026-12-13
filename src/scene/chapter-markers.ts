@@ -438,14 +438,8 @@ function createStoreMarker(
   // Door apron + parcel drop ring, placed on the real ground height at the door.
   const doorX = layout.doorOffset.x;
   const doorZ = layout.doorOffset.z;
-  const cos = Math.cos(rotationY);
-  const sin = Math.sin(rotationY);
-  const rotatedDoorX = doorX * cos + doorZ * sin;
-  const rotatedDoorZ = -doorX * sin + doorZ * cos;
-  const doorGround = groundAt(
-    x + rotatedDoorX,
-    z + rotatedDoorZ,
-  );
+  const door = deliveryDoor(layout.id);
+  const doorGround = groundAt(door.x, door.z);
   const apron = new THREE.Mesh(
     factory.boxGeometry(1.6, 0.14, 1.2),
     factory.standard(0x9a9285, { roughness: 0.95 }),
@@ -453,6 +447,7 @@ function createStoreMarker(
   apron.position.set(doorX, doorGround - groundY + 0.06, doorZ);
   apron.castShadow = false;
   apron.receiveShadow = true;
+  if (layout.id === 'fish-market') apron.position.y += .3;
   root.add(apron);
 
   const doorGlowMaterial = bag.add(
@@ -467,7 +462,7 @@ function createStoreMarker(
   );
   const doorRing = new THREE.Mesh(factory.torusGeometry(0.52, 0.06), doorGlowMaterial);
   doorRing.rotation.x = -Math.PI / 2;
-  doorRing.position.set(doorX, doorGround - groundY + 0.14, doorZ);
+  doorRing.position.set(doorX, apron.position.y + .09, doorZ);
   root.add(doorRing);
 
   // Floating marker furniture above the roof.

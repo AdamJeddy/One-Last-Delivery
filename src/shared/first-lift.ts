@@ -22,7 +22,7 @@ export type StopId = typeof STORES[number]['id'];
 
 export const CHAPTER_ANCHORS: readonly WorldAnchor[] = [
   ...WORLD_ANCHORS.map((anchor) => {
-    if (anchor.id === 'fish-market') return { ...anchor, position: { x: -34, y: 0.4, z: 9 } };
+    if (anchor.id === 'fish-market') return { ...anchor, position: { x: -34, y: 0.2, z: 3 } };
     if (anchor.id === 'lighthouse') return { ...anchor, position: { x: 32, y: 7.4, z: -35 } };
     return anchor;
   }),

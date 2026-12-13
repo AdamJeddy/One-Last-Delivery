@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCourierShift } from './courier-shift';
 
-const fishDoor = () => ({ x: -33, z: 11.3 });
+const fishDoor = () => ({ x: -33, z: 5.3 });
 
 describe('first-person courier', () => {
   it('requires walking to the pile and to the delivery door', () => {
@@ -15,8 +15,8 @@ describe('first-person courier', () => {
     game.interact();
     expect(game.snapshot().delivered).toBe(0);
 
-    for (let step = 0; step < 6; step += 1) game.move(0, 1, .1);
     for (let step = 0; step < 87; step += 1) game.move(-1, 0, .1);
+    for (let step = 0; step < 5; step += 1) game.move(0, -1, .1);
     game.interact();
     expect(game.snapshot()).toMatchObject({ carrying: 0, stock: 119, delivered: 1 });
     game.interact();

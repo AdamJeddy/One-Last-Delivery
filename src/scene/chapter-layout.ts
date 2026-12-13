@@ -162,7 +162,7 @@ const MARKET_TERRACE: TownTerrace = {
   z: MARKET_LANDING.z - MARKET_SQUARE_DEPTH,
   height: 2.15,
   flatRadius: 5.5,
-  blendRadius: 3.2,
+  blendRadius: 9,
 };
 
 const TERRACE_TERRACE: TownTerrace = {
@@ -170,10 +170,15 @@ const TERRACE_TERRACE: TownTerrace = {
   z: TERRACE_LANDING.z - 1.5,
   height: 7.15,
   flatRadius: 6.6,
-  blendRadius: 4.5,
+  blendRadius: 11,
 };
 
-export const CHAPTER_TERRACES: readonly TownTerrace[] = [MARKET_TERRACE, TERRACE_TERRACE];
+export const CHAPTER_TERRACES: readonly TownTerrace[] = [
+  MARKET_TERRACE, TERRACE_TERRACE,
+  ...['bakery', 'lighthouse'].map((id) => ({
+    ...anchorPoint(id), height: requireChapterAnchor(id).position.y, flatRadius: 3.8, blendRadius: 7,
+  })),
+];
 
 /**
  * Installs the chapter terraces before the environment/marker layers sample the
@@ -241,7 +246,7 @@ export const STORE_LAYOUTS: readonly StoreLayout[] = [
     accent: 0xf2a05c,
     accentHex: '#f2a05c',
     labelKicker: 'Market Square · bakery',
-    doorOffset: { x: -0.2, z: 2.0 },
+    doorOffset: { x: 0.55, z: 2.25 },
   },
   {
     id: 'general-store',
@@ -271,7 +276,7 @@ export const STORE_LAYOUTS: readonly StoreLayout[] = [
     accent: 0xffb14d,
     accentHex: '#ffb14d',
     labelKicker: 'Upper Terrace · lighthouse',
-    doorOffset: { x: -1.0, z: 2.6 },
+    doorOffset: { x: 0, z: 3.25 },
   },
 ];
 

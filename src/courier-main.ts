@@ -173,7 +173,7 @@ function render(delta: number): void {
       const leg = parcelTrip('depot', state.stop.id, state.gear.vehicle);
       guides = [{ id: routeId, name: state.stop.name, durationMs: leg.durationMs,
         payout: 0, distanceM: 0,
-        legs: [{ ...leg, points: [...leg.points, { ...state.target, y: .1 }] }] }];
+        legs: [{ ...leg, points: [...leg.points.slice(0, -1), { ...state.target, y: .1 }] }] }];
     }
   }
   const mapView: ChapterMapSnapshot = {

@@ -209,9 +209,9 @@ function buildYard(
   const crates: Array<[number, number, number, number, number]> = [
     [4.0, 0.85, 1.05, 1.1, 0],
     [5.1, 0.35, 0.7, -0.35, 0],
-    [4.0, 0.83, 0.85, -0.3, 0.9],
+    [4.0, 0.83, 0.85, 1.1, 0.8925],
     [-4.6, 0.35, 0.6, 0.5, 0],
-    [-4.25, 0.05, 0.4, 1.2, 0.52],
+    [-4.6, 0.35, 0.4, 0.5, 0.51],
     [-6.0, 1.6, 0.55, 0.9, 0],
   ];
   const yardY = depotAnchor.y;
@@ -237,10 +237,10 @@ function buildYard(
   // A small signpost pointing along the waterfront.
   const postMaterial = factory.standard(0x6b4a2f, { roughness: 0.9 });
   const post = factory.mesh(factory.cylinderGeometry(0.09, 0.11, 2.4, 6), postMaterial);
-  post.position.set(depotAnchor.x + 6.4, yardY + 1.2, depotAnchor.z + 2.6);
+  post.position.set(depotAnchor.x + 8.4, yardY + 1.2, depotAnchor.z + 2.6);
   scene.add(post);
   const board = factory.box(1.5, 0.42, 0.12, 0xd9c49a, { roughness: 0.9 });
-  board.position.set(depotAnchor.x + 6.4, yardY + 2.2, depotAnchor.z + 2.6);
+  board.position.set(depotAnchor.x + 8.4, yardY + 2.2, depotAnchor.z + 2.6);
   board.rotation.y = -0.45;
   scene.add(board);
 }
@@ -250,9 +250,9 @@ function buildPierAndBoats(
   factory: PrimitiveFactory,
 ): BobbingBoat[] {
   const pierX = 7.4;
-  const deckY = 0.3;
+  const deckY = 0.12;
   const deck = factory.box(3.4, 0.18, 8.2, 0x96714a, { roughness: 0.95 });
-  deck.position.set(pierX, deckY, COAST_Z + 3.4);
+  deck.position.set(pierX, deckY, COAST_Z + 4.8);
   scene.add(deck);
 
   const postGeometry = factory.cylinderGeometry(0.14, 0.16, 2.7, 6);

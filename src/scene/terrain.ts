@@ -109,7 +109,8 @@ export function terrainHeight(x: number, z: number): number {
     );
   }
 
-  // Let the ground slide under the waterline at the harbour edge.
+  // The chapter quay has a vertical seawall and a level walking surface.
+  if (townTerraces.length && z >= 0) return .2;
   if (z > COAST_Z - 1.5) {
     const drowned = smoothstep(COAST_Z - 1.5, COAST_Z + 1.5, z);
     height += (WATER_LEVEL - 1.4 - height) * drowned;
@@ -324,18 +325,18 @@ function createQuay(options: EnvironmentOptions): void {
   const { scene, factory } = options;
 
   const wall = factory.box(TERRAIN_MAX_X - TERRAIN_MIN_X + 2, 2.8, 1.7, 0x8b877d, { roughness: 0.95 });
-  wall.position.set(0, 0.3 - 1.4, COAST_Z - 0.35);
+  wall.position.set(0, 0.18 - 1.4, COAST_Z - 0.35);
   scene.add(wall);
 
   const cap = factory.box(TERRAIN_MAX_X - TERRAIN_MIN_X + 2, 0.22, 2.05, 0xb4aea2, { roughness: 0.92 });
-  cap.position.set(0, 0.38, COAST_Z - 0.3);
+  cap.position.set(0, 0.1, COAST_Z - 0.3);
   scene.add(cap);
 
   const bollardGeometry = factory.cylinderGeometry(0.16, 0.2, 0.95, 8);
   const bollardMaterial = factory.standard(0x3d4145, { metalness: 0.35, roughness: 0.55 });
   for (let x = -54; x <= 54; x += 7.2) {
     const bollard = new THREE.Mesh(bollardGeometry, bollardMaterial);
-    bollard.position.set(x, terrainHeight(x, COAST_Z - 1.2) + 0.48, COAST_Z - 1.2);
+    bollard.position.set(x, 0.685, COAST_Z + .12);
     bollard.rotation.y = x * 0.37;
     bollard.castShadow = true;
     bollard.receiveShadow = true;
@@ -345,7 +346,7 @@ function createQuay(options: EnvironmentOptions): void {
   // A short stone stair down to the water beside the depot pier.
   for (let step = 0; step < 4; step += 1) {
     const stair = factory.box(3.2, 0.26, 0.7, 0xa39c8e, { roughness: 0.95 });
-    stair.position.set(-5.5, 0.18 - step * 0.28, COAST_Z + 0.35 + step * 0.7);
+    stair.position.set(-5.5, 0.05 - step * 0.28, COAST_Z + 1.05 + step * 0.7);
     scene.add(stair);
   }
 

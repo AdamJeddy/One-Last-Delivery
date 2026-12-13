@@ -241,8 +241,8 @@ function buildParcelPile(scene: THREE.Scene, factory: PrimitiveFactory): THREE.O
   const boxes: THREE.Object3D[] = [];
   for (let layer = 0; layer < 5; layer += 1) {
     for (let slot = 0; slot < 12 - layer * 2; slot += 1) {
-      const x = 3.6 + (slot % 4) * .95 + layer * .12;
-      const z = 3.7 + Math.floor(slot / 4) * .94 + layer * .09;
+      const x = [5.5, 4.55, 6.45, 3.6][slot % 4];
+      const z = 5.6 - Math.floor(slot / 4) * .94 - layer * .04;
       const box = factory.box(.88, .56, .85, slot % 3 === 0 ? 0xc68a55 : 0xb47744);
       box.position.set(x, groundAt(x, z) + .28 + layer * .56, z);
       box.receiveShadow = false;
