@@ -38,6 +38,10 @@ Use one root Harness session per milestone under the One Last Delivery workspace
 
 The Harness command-line route reads credentials stored in Settings through an explicit profile patch for headless runs. The patch enables the credential service and sets the default model and Agent Teams on new sessions. Use a read-only session for diagnostics and a workspace-write session for implementation. Keep the API key in the Harness store. Resume a milestone using its session ID when needed. If Desktop owns a live session, let it release the session before resuming from a different runtime.
 
+The **One Last Delivery** Harness workspace was created against the checkout. Its grouped team test, `session-74e6ad5b-5203-4032-a842-1b4478ea6bd2`, completed through local RPC. The saved conversation records Agent Teams and Max effort. Start implementation in a fresh session created with this workspace selected.
+
+For a new local Web host, start `dsh web --patch <team-patch.yml> --no-open --host 127.0.0.1 --port 0`. Put the patch before Web flags. The patch sets `agent-default-model.config` to `{ provider: deepseek-official, model: deepseek-flash, reasoningEffort: max }` and `agent-team.config` to `{ defaultEnabled: true }`. For headless runs, also set the `credentials` row to `disabled: false` so the CLI can use the saved key. This applies to the launched host and new sessions, so other projects keep their current defaults.
+
 ## First assignment for DeepSeek
 
 > Implement milestone 1 on a feature branch. Start from the private One Last Delivery repo and read the design documents. Use TypeScript, Vite and Three.js. Build a small 3D waterfront map with a depot and two clickable addresses, one cart, one parcel, valid authored route edges and a simple parcel/cash HUD. Selecting a destination must preview the path. Dispatch animates the cart along that path and completes the delivery once. Separate simulation state from the renderer and use primitive geometry to keep the first review focused on interaction. Run the production build and demonstrate the delivery in the local browser. Report the branch, changed files, checks and how to reproduce the result.
