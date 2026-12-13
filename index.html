@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#192924" />
+    <title>One Last Delivery — Waterfront</title>
+  </head>
+  <body>
+    <main id="app">
+      <div class="map">
+        <canvas id="scene" aria-label="3D waterfront delivery map"></canvas>
+      </div>
+
+      <header class="hud-top">
+        <div class="shift-objective">
+          <span class="parcel-icon" aria-hidden="true"></span>
+          <div>
+            <h1>Harbour Shift</h1>
+            <p><strong id="delivered-count">0 / 8</strong> parcels delivered</p>
+          </div>
+        </div>
+        <div class="hud-tools">
+          <div class="balance" aria-label="Credits">
+            <span class="coin-icon" aria-hidden="true"></span><strong id="credits">0</strong><span>cr</span>
+          </div>
+          <button id="help-button" class="hud-button" type="button" aria-haspopup="dialog">
+            <span aria-hidden="true">?</span> Help
+          </button>
+        </div>
+      </header>
+
+      <aside id="tutorial" class="tutorial" aria-labelledby="tutorial-title" hidden>
+        <div class="tutorial-top">
+          <span id="tutorial-step">Tutorial</span>
+          <button id="tutorial-skip" type="button">Skip</button>
+        </div>
+        <h2 id="tutorial-title" aria-live="polite">Choose a destination</h2>
+        <p id="tutorial-detail">Select a stop to preview the route.</p>
+      </aside>
+
+      <section class="command-dock" aria-label="Delivery controls">
+        <div class="dock-stops">
+          <div class="dock-label">Choose a stop</div>
+          <div id="destination-list" class="destination-list" role="group" aria-label="Choose a destination"></div>
+        </div>
+        <div class="dock-job" id="status-card">
+          <div class="dock-label"><span id="parcels">8</span> waiting at depot</div>
+          <h2 id="status-headline" aria-live="polite">Choose your first stop</h2>
+          <p id="status-detail">Pick a destination to see the route.</p>
+          <section id="route-card" class="route-card" aria-label="Route" hidden>
+            <span id="route-name"></span><span id="route-stats"></span>
+          </section>
+          <progress id="delivery-progress" max="1" value="0" aria-label="Delivery progress" hidden></progress>
+        </div>
+        <div class="dock-actions">
+          <div class="vehicle">
+            <span id="equipment-detail">Handcart</span>
+            <button id="bike-button" type="button" class="upgrade-button" disabled>Bike · 50 cr</button>
+          </div>
+          <button id="dispatch-button" class="primary" type="button" disabled>Choose a stop first</button>
+        </div>
+      </section>
+
+      <dialog id="help-dialog" aria-labelledby="help-title">
+        <div class="guide-top">
+          <h2 id="help-title">How to deliver</h2>
+          <button id="help-close" class="hud-button" type="button" autofocus>Close</button>
+        </div>
+        <ol class="guide-steps">
+          <li><strong>Pick a stop.</strong> Select Fish Market or Lighthouse Point on the map or in the stop list. Fish Market is quicker. Lighthouse Point pays more.</li>
+          <li><strong>Send your vehicle.</strong> The line on the map shows the route. Use the Send button and wait for the parcel to arrive.</li>
+          <li><strong>Collect your next parcel.</strong> Getting paid is automatic. Use Collect next parcel to go back to the depot and choose another stop.</li>
+          <li><strong>Finish the shift.</strong> Deliver eight parcels. Once you have 50 credits, you can buy a cargo bike at the depot to shorten your trips.</li>
+        </ol>
+        <p class="guide-controls">Drag the map to look around. Scroll or pinch to zoom.</p>
+        <button id="help-tutorial" class="primary" type="button">Show the tutorial</button>
+      </dialog>
+
+      <div id="boot-overlay" class="boot-overlay">
+        <div class="boot-card"><p>Opening the harbour…</p></div>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

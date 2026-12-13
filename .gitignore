@@ -1,5 +1,7 @@
 node_modules/
 dist/
+.npm-cache/
+.verify/
 .env
 .env.local
 *.pem

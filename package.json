@@ -1,0 +1,23 @@
+{
+  "name": "one-last-delivery",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "One Last Delivery — browser 3D handcart delivery game (Milestone 1)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --pool=threads",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
