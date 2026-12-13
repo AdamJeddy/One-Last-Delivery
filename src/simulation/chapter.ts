@@ -47,6 +47,7 @@
 import {
   BIKE_PRICE,
   CHAPTER_ANCHORS,
+  CHAPTER_ROAD_BENDS,
   LANDINGS,
   LIFT_PRICE,
   STORES,
@@ -550,6 +551,12 @@ interface BuiltPathLeg {
   readonly usedStairs: boolean;
 }
 
+const ROAD_BENDS: Readonly<Record<string, readonly Vec3[]>> = {
+  'paved:promenade:market-landing': CHAPTER_ROAD_BENDS.promenadeToMarket,
+  'paved:market-landing:terrace-landing': CHAPTER_ROAD_BENDS.marketToTerrace,
+  'stairs:depot:market-landing': CHAPTER_ROAD_BENDS.stairsToMarket,
+};
+
 function buildPathLeg(
   from: string,
   to: string,
@@ -560,13 +567,20 @@ function buildPathLeg(
 ): BuiltPathLeg | null {
   const path = findAnchorPath(from, to, allowedKinds);
   if (path === null) return null;
-  const points = Object.freeze(path.nodes.map(anchorPosition));
+  const points = [anchorPosition(from)];
+  for (const [index, kind] of path.kinds.entries()) {
+    const start = path.nodes[index];
+    const end = path.nodes[index + 1];
+    const reverse = ROAD_BENDS[`${kind}:${end}:${start}`];
+    const bends = ROAD_BENDS[`${kind}:${start}:${end}`] ?? (reverse ? [...reverse].reverse() : []);
+    points.push(...bends, anchorPosition(end));
+  }
   const mode: TravelMode = role === 'lift' ? 'lift' : vehicle;
   const leg: RunLegSpec = Object.freeze({
     mode,
     from,
     to,
-    points,
+    points: Object.freeze(points),
     durationMs: travelTimeMsFor(path.handcartMs, vehicle),
     role,
     orderId,
@@ -872,7 +886,7 @@ function idleStatusText(state: ChapterState): string {
         return `Lift at ${landingName(state.landing)}. Pick one final order and dispatch: the parcel rides the lift, then you carry it the last mile. The lift can be moved once for free before its first arrival.`;
       }
       if (state.credits >= LIFT_PRICE) {
-        return `Lift kit affordable (${LIFT_PRICE} credits). Choose the Market Square or Upper Terrace landing on the map.`;
+        return `Lift kit affordable (${LIFT_PRICE} credits). Choose the Market Square or Upper Terrace landing in the Lift panel.`;
       }
       return `Earning for the lift kit: ${state.credits} of ${LIFT_PRICE} credits. Serve a market or terrace order; buy the cargo bike (${BIKE_PRICE} credits) for faster paved runs.`;
     }

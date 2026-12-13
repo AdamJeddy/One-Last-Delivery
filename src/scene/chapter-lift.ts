@@ -36,7 +36,6 @@ interface LandingRig {
   readonly ring: THREE.Mesh;
   readonly ringMaterial: THREE.MeshBasicMaterial;
   readonly beaconMaterial: THREE.SpriteMaterial;
-  readonly labelMaterial: THREE.SpriteMaterial;
   readonly beamMaterial: THREE.MeshBasicMaterial;
   readonly flag: THREE.Mesh;
 }
@@ -91,7 +90,6 @@ function buildLandingRig(
   scene: THREE.Scene,
   bag: DisposableBag,
   factory: PrimitiveFactory,
-  anisotropy: number,
   glowTexture: THREE.Texture,
   baseTop: THREE.Vector3,
   site: LandingSite,
@@ -166,23 +164,6 @@ function buildLandingRig(
     wheel.castShadow = true;
     root.add(wheel);
   }
-
-  const landingLabel = createLabelTexture(site.name, site.accentHex, 'Cable landing', anisotropy);
-  bag.add(landingLabel.texture);
-  const labelMaterial = bag.add(
-    new THREE.SpriteMaterial({
-      map: landingLabel.texture,
-      transparent: true,
-      depthWrite: false,
-      fog: false,
-      toneMapped: false,
-    }),
-  );
-  const labelSprite = new THREE.Sprite(labelMaterial);
-  const labelHeight = 2.3;
-  labelSprite.scale.set(labelHeight * landingLabel.aspect, labelHeight, 1);
-  labelSprite.position.set(0, towerHeight + 2.9, 0);
-  root.add(labelSprite);
 
   // Glowing landing ring + beacon so the chosen landing is unmistakable.
   const ringMaterial = bag.add(
@@ -300,7 +281,6 @@ function buildLandingRig(
     ring,
     ringMaterial,
     beaconMaterial,
-    labelMaterial,
     beamMaterial,
     flag,
   };
@@ -495,7 +475,7 @@ export function buildChapterLift(
   const station = buildWinchStation(scene, bag, factory, anisotropy);
   const rigs: LandingRig[] = [];
   for (const site of LANDING_SITES) {
-    rigs.push(buildLandingRig(scene, bag, factory, anisotropy, glowTexture, station.top, site));
+    rigs.push(buildLandingRig(scene, bag, factory, glowTexture, station.top, site));
   }
   const gondola = buildGondola(scene, bag, factory);
 
@@ -552,13 +532,6 @@ export function buildChapterLift(
           7,
           deltaSeconds,
         );
-        rig.labelMaterial.opacity = damp(
-          rig.labelMaterial.opacity,
-          !liftVisible ? 0 : chosen ? 1 : placedLanding === null ? 0.92 : 0.55,
-          7,
-          deltaSeconds,
-        );
-        rig.labelMaterial.color.setHex(chosen ? 0xffffff : 0xd9e4ea);
         rig.flag.rotation.y = Math.sin(elapsedSeconds * 1.6 + rig.towerTop.z) * 0.18;
       }
 

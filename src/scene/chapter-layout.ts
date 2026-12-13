@@ -9,7 +9,7 @@
  */
 
 import type { WorldAnchor, WorldLayout } from '../shared/contract';
-import { CHAPTER_ANCHORS, STORES, type Landing, type StopId } from '../shared/first-lift';
+import { CHAPTER_ANCHORS, CHAPTER_ROAD_BENDS, STORES, type Landing, type StopId } from '../shared/first-lift';
 import { clearTownTerraces, setTownTerraces, terrainHeight, type TownTerrace } from './terrain';
 
 export interface Point2 {
@@ -160,17 +160,17 @@ const MARKET_SQUARE_DEPTH = 3;
 const MARKET_TERRACE: TownTerrace = {
   x: MARKET_LANDING.x,
   z: MARKET_LANDING.z - MARKET_SQUARE_DEPTH,
-  height: 1.25,
-  flatRadius: 3.8,
-  blendRadius: 2.2,
+  height: 2.15,
+  flatRadius: 5.5,
+  blendRadius: 3.2,
 };
 
 const TERRACE_TERRACE: TownTerrace = {
-  x: TERRACE_LANDING.x - 4,
-  z: TERRACE_LANDING.z + 0.5,
-  height: 4.45,
-  flatRadius: 4.2,
-  blendRadius: 2.8,
+  x: TERRACE_LANDING.x,
+  z: TERRACE_LANDING.z - 1.5,
+  height: 7.15,
+  flatRadius: 6.6,
+  blendRadius: 4.5,
 };
 
 export const CHAPTER_TERRACES: readonly TownTerrace[] = [MARKET_TERRACE, TERRACE_TERRACE];
@@ -198,13 +198,13 @@ export const PLAZAS: readonly PlazaSpec[] = [
     id: 'market-plaza',
     center: { x: MARKET_TERRACE.x, z: MARKET_TERRACE.z },
     radius: 4.4,
-    color: 0xcfc3a8,
+    color: 0xc69175,
   },
   {
     id: 'terrace-plaza',
     center: { x: TERRACE_TERRACE.x, z: TERRACE_TERRACE.z },
     radius: 4.1,
-    color: 0xbfae8e,
+    color: 0xa7adb2,
   },
 ];
 
@@ -307,7 +307,7 @@ export const LIFT_BASE: Point2 = { x: DEPOT.x + 8.8, z: DEPOT.z - 0.9 };
 export const CHAPTER_ROADS: readonly RoadSpec[] = [
   {
     id: 'promenade-market',
-    points: [PROMENADE, { x: 6.5, z: -6.0 }, { x: 3.8, z: -8.2 }, MARKET_LANDING],
+    points: [PROMENADE, ...CHAPTER_ROAD_BENDS.promenadeToMarket, MARKET_LANDING],
     width: 2.6,
     color: 0xbfae8c,
     lift: 0.075,
@@ -316,8 +316,7 @@ export const CHAPTER_ROADS: readonly RoadSpec[] = [
     id: 'market-terrace',
     points: [
       MARKET_LANDING,
-      { x: 5.6, z: -12.0 },
-      { x: 9.6, z: -15.2 },
+      ...CHAPTER_ROAD_BENDS.marketToTerrace,
       TERRACE_LANDING,
     ],
     width: 2.7,
@@ -326,21 +325,21 @@ export const CHAPTER_ROADS: readonly RoadSpec[] = [
   },
   {
     id: 'terrace-post-office',
-    points: [TERRACE_LANDING, { x: 12.6, z: -19.6 }, shifted(POST_OFFICE, 0, 1.9)],
+    points: [TERRACE_LANDING, { x: 17.6, z: -29.0 }, shifted(POST_OFFICE, 0, 1.9)],
     width: 2.3,
     color: 0xc4b28e,
     lift: 0.075,
   },
   {
     id: 'terrace-lighthouse',
-    points: [TERRACE_LANDING, { x: 16.2, z: -19.4 }, shifted(LIGHTHOUSE, -0.8, 1.8)],
+    points: [TERRACE_LANDING, { x: 23.0, z: -28.6 }, shifted(LIGHTHOUSE, -0.8, 1.8)],
     width: 2.2,
     color: 0xc4b28e,
     lift: 0.075,
   },
   {
     id: 'stairs-to-square',
-    points: [{ x: -6.4, z: -6.0 }, { x: -5.0, z: -7.2 }, { x: -3.6, z: -8.3 }],
+    points: [{ x: -6.4, z: -6.0 }, { x: -6.8, z: -8.4 }, MARKET_LANDING],
     width: 1.9,
     color: 0xb7a78a,
     lift: 0.07,
@@ -351,8 +350,8 @@ export const CHAPTER_ROADS: readonly RoadSpec[] = [
 export const CHAPTER_STAIRS: readonly StairSpec[] = [
   {
     id: 'quay-market-stairs',
-    from: { x: -6.6, z: 0.4 },
-    to: { x: -6.4, z: -6.0 },
+    from: CHAPTER_ROAD_BENDS.stairsToMarket[0],
+    to: CHAPTER_ROAD_BENDS.stairsToMarket[1],
     width: 2.0,
     steps: 8,
   },
@@ -379,7 +378,7 @@ export const DISTRICT_SIGNS: readonly DistrictSign[] = [
     label: 'Market Square',
     kicker: 'Bakery · general store',
     accentHex: '#f2a05c',
-    point: { x: 2.7, z: -7.2 },
+    point: { x: -8.0, z: -12.1 },
     facingRad: -0.1,
   },
   {
@@ -387,15 +386,15 @@ export const DISTRICT_SIGNS: readonly DistrictSign[] = [
     label: 'Upper Terrace',
     kicker: 'Post office · lighthouse',
     accentHex: '#ffb14d',
-    point: { x: 12.0, z: -17.8 },
+    point: { x: 20.0, z: -26.0 },
     facingRad: 0.45,
   },
 ];
 
 export const LAMP_POINTS: readonly LampPoint[] = [
   { x: 9.6, z: -1.4, phase: 0 },
-  { x: -2.4, z: -8.6, phase: 1.7 },
-  { x: 8.0, z: -17.2, phase: 3.1 },
+  { x: -4.6, z: -11.8, phase: 1.7 },
+  { x: 15.0, z: -26.8, phase: 3.1 },
 ];
 
 /**

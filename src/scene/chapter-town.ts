@@ -344,12 +344,34 @@ function buildLamp(
   return { material, phase, light, baseIntensity: 5.5 };
 }
 
+// Groves make the space between the streets and each terrace easy to read at a glance.
+function plantTrees(options: ChapterTownOptions, group: THREE.Group): void {
+  const groves = [
+    { color: 0x9d5f37, points: [[-20, -12], [-18, -13.8], [-16, -22], [-12, -23], [-8, -22]] },
+    { color: 0x315f55, points: [[4, -30], [7, -34], [10, -35], [29, -25], [31, -27], [29, -33]] },
+  ];
+  for (const { color, points } of groves) {
+    for (const [x, z] of points) {
+      const ground = groundAt(x, z);
+      const height = 2.0 + Math.abs(x % 5) * .32;
+      const trunk = options.factory.cylinder(.11, .22, height, 6, 0x674835);
+      trunk.position.set(x, ground + height / 2, z);
+      const crown = options.factory.cone(height * .48, height * 1.3, 7, color);
+      crown.position.set(x, ground + height * 1.06, z);
+      crown.rotation.y = x * .19;
+      crown.castShadow = true;
+      group.add(trunk, crown);
+    }
+  }
+}
+
 export function buildChapterTown(options: ChapterTownOptions): ChapterTownLayer {
   const group = new THREE.Group();
   group.name = 'chapter-town';
   options.scene.add(group);
 
   buildRoads(options, group);
+  plantTrees(options, group);
   for (const plaza of PLAZAS) buildPlaza(options, plaza, group);
   buildStairsLayer(options, group);
   for (const plaza of PLAZAS) buildBalustrade(options, plaza, group);

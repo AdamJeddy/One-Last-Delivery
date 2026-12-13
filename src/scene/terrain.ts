@@ -127,6 +127,7 @@ export interface EnvironmentOptions {
   bag: DisposableBag;
   factory: PrimitiveFactory;
   anisotropy: number;
+  useLegacyHillRoad?: boolean;
 }
 
 interface WaterAnimation {
@@ -413,7 +414,9 @@ function createStreets(options: EnvironmentOptions): void {
   const marketLane = anchorPoints(['depot', 'quay-bend', 'fish-market']);
   if (marketLane) addStreetRibbon(options, sampleStreet(marketLane, 0), 2.7, 0xc9b58e, 0.075);
 
-  const hillRoad = anchorPoints(['depot', 'promenade', 'hill-path', 'lighthouse']);
+  const hillRoad = anchorPoints(options.useLegacyHillRoad === false
+    ? ['depot', 'promenade']
+    : ['depot', 'promenade', 'hill-path', 'lighthouse']);
   if (hillRoad) addStreetRibbon(options, sampleStreet(hillRoad, 0), 2.9, 0xbba987, 0.06);
 
   const waterfrontControl: THREE.Vector3[] = [];

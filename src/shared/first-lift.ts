@@ -21,14 +21,23 @@ export const STORES = [
 export type StopId = typeof STORES[number]['id'];
 
 export const CHAPTER_ANCHORS: readonly WorldAnchor[] = [
-  ...WORLD_ANCHORS,
+  ...WORLD_ANCHORS.map((anchor) => anchor.id === 'lighthouse'
+    ? { ...anchor, position: { x: 26, y: 7.4, z: -30 } }
+    : anchor),
   { id: 'chandlery', name: 'Chandlery', kind: 'destination', position: { x: -15, y: .25, z: 5 } },
-  { id: 'bakery', name: 'Bakery', kind: 'destination', position: { x: 3, y: 1.1, z: -10 } },
-  { id: 'general-store', name: 'General Store', kind: 'destination', position: { x: -4, y: 1.4, z: -12 } },
-  { id: 'post-office', name: 'Post Office', kind: 'destination', position: { x: 11, y: 4.3, z: -20 } },
-  { id: 'market-landing', name: 'Market Square', kind: 'waypoint', position: { x: 0, y: 1.1, z: -8 } },
-  { id: 'terrace-landing', name: 'Upper Terrace', kind: 'waypoint', position: { x: 14, y: 4.4, z: -19 } },
+  { id: 'bakery', name: 'Bakery', kind: 'destination', position: { x: -4, y: 2.0, z: -15 } },
+  { id: 'general-store', name: 'General Store', kind: 'destination', position: { x: -12, y: 2.4, z: -16 } },
+  { id: 'post-office', name: 'Post Office', kind: 'destination', position: { x: 14, y: 7.0, z: -31 } },
+  { id: 'market-landing', name: 'Market Square', kind: 'waypoint', position: { x: -7.8, y: 2.1, z: -12 } },
+  { id: 'terrace-landing', name: 'Upper Terrace', kind: 'waypoint', position: { x: 20, y: 7.0, z: -28 } },
 ];
+
+// Shared bends keep the route preview, vehicle and road surface on the same streets.
+export const CHAPTER_ROAD_BENDS = {
+  promenadeToMarket: [{ x: 7.5, y: 0.9, z: -6.5 }, { x: 2.2, y: 1.8, z: -10.2 }],
+  marketToTerrace: [{ x: 1.5, y: 2.8, z: -15.5 }, { x: 7.5, y: 5.5, z: -23.5 }],
+  stairsToMarket: [{ x: -6.6, y: 0.2, z: 0.4 }, { x: -6.4, y: 0.9, z: -6.0 }],
+} as const;
 
 export const LANDINGS = [
   { id: 'market', name: 'Market Square', anchorId: 'market-landing' },

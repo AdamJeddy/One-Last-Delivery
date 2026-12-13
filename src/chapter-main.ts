@@ -18,6 +18,7 @@ canvas.id = 'scene';
 canvas.setAttribute('aria-label', '3D map of the harbour and hillside');
 map.append(canvas);
 const hudMount = document.createElement('div');
+hudMount.className = 'chapter-hud-mount';
 const storageStatus = document.createElement('p');
 storageStatus.className = 'chapter-save-notice';
 storageStatus.textContent = 'Progress can’t be saved in this browser.';

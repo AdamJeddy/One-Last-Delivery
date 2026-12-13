@@ -27,6 +27,7 @@ import { buildChapterLift } from './chapter-lift';
 import {
   CHAPTER_FRAMING,
   applyChapterTerrain,
+  groundAt,
   resolveChapterWorld,
   restoreChapterTerrain,
 } from './chapter-layout';
@@ -55,7 +56,13 @@ const FOG_NEAR = 130;
 const FOG_FAR = 380;
 const BASE_FOV = 42;
 const PORTRAIT_FOV = 56;
-const CAMERA_DIRECTION = { x: 0.535, y: 0.514, z: 0.66 };
+const CAMERA_DIRECTION = { x: -0.23, y: 0.80, z: 0.55 };
+const DISTRICT_LABELS = [
+  { name: 'Waterfront', color: 'quay', x: -6, z: 11.8 },
+  { name: 'Market Square', color: 'market', x: -17.5, z: -17.5 },
+  { name: 'Upper Terrace', color: 'terrace', x: 27, z: -42 },
+] as const;
+
 const DEPOT_FALLBACK = { x: 0, y: 0.2, z: 1.5 };
 
 interface SampledPose {
@@ -193,7 +200,7 @@ function resolveVehiclePose(
   if (legIsRiding) {
     const sampled = samplePolyline(points, normalizeProgress(snapshot.progress));
     if (sampled !== null) {
-      return { ...sampled, vehicle, moving: true };
+      return { ...sampled, y: groundAt(sampled.x, sampled.z), vehicle, moving: true };
     }
   }
 
@@ -201,7 +208,7 @@ function resolveVehiclePose(
   if (cart !== undefined) {
     return {
       x: cart.position.x,
-      y: cart.position.y,
+      y: groundAt(cart.position.x, cart.position.z),
       z: cart.position.z,
       headingRad: cart.headingRad,
       vehicle,
@@ -233,14 +240,25 @@ export function createChapterScene(options: WaterfrontSceneOptions): ChapterScen
     direction: CAMERA_DIRECTION,
     center: CHAPTER_FRAMING.center,
     radius: CHAPTER_FRAMING.radius,
-    padding: 1.06,
-    targetDrop: 1.0,
+    padding: 1.0,
+    targetDrop: 0,
     minDistance: 32,
-    maxDistance: 170,
+    maxDistance: 230,
     minPolarAngle: 0.38,
     maxPolarAngle: 1.28,
   });
   const { scene, camera, renderer } = stage;
+  const projected = new THREE.Vector3();
+  const districtLabels = DISTRICT_LABELS.map(({ name, color, x, z }) => {
+    const node = document.createElement('span');
+    node.className = 'map-district';
+    node.dataset.district = color;
+    node.textContent = name;
+    canvas.parentElement?.append(node);
+    return { node, point: new THREE.Vector3(x, groundAt(x, z) + 1.2, z) };
+  });
+  let mapWidth = 1;
+  let mapHeight = 1;
 
   const world = resolveChapterWorld(options.world);
   const environment = buildEnvironment({
@@ -248,6 +266,7 @@ export function createChapterScene(options: WaterfrontSceneOptions): ChapterScen
     world,
     bag,
     factory,
+    useLegacyHillRoad: false,
     anisotropy: stage.anisotropy,
   });
   const depot = buildDepot({
@@ -420,10 +439,21 @@ export function createChapterScene(options: WaterfrontSceneOptions): ChapterScen
 
     stage.update(deltaSeconds);
     renderer.render(scene, camera);
+    for (const { node, point } of districtLabels) {
+      projected.copy(point).project(camera);
+      node.hidden = Math.abs(projected.x) > 1.1 || Math.abs(projected.y) > 1.1 || Math.abs(projected.z) > 1;
+      if (!node.hidden) {
+        const x = Math.round((projected.x + 1) * mapWidth / 2);
+        const y = Math.round((1 - projected.y) * mapHeight / 2);
+        node.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+      }
+    }
   };
 
   const resize = (width: number, height: number): void => {
     if (disposed) return;
+    mapWidth = width;
+    mapHeight = height;
     stage.resize(width, height);
   };
 
@@ -436,6 +466,7 @@ export function createChapterScene(options: WaterfrontSceneOptions): ChapterScen
     canvas.removeEventListener('pointercancel', onPointerCancel);
     canvas.removeEventListener('pointerleave', onPointerLeave);
     canvas.style.cursor = '';
+    for (const { node } of districtLabels) node.remove();
     route.dispose();
     stage.dispose();
     scene.clear();

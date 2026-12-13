@@ -945,7 +945,7 @@ function buildHudDom(mount: HTMLElement): HudDom {
   const planDetail = element('div', 'chapter-hud__plan-detail');
   const planTotal = element('p', 'chapter-hud__plan-total');
   planTotal.hidden = true;
-  const planEmpty = element('p', 'chapter-hud__empty', 'No route selected yet.');
+  const planEmpty = element('p', 'chapter-hud__sr-only', 'No route selected yet.');
   const legsList = element('ol', 'chapter-hud__legs');
   legsList.setAttribute('aria-label', 'Itinerary');
   legsList.hidden = true;
@@ -958,7 +958,7 @@ function buildHudDom(mount: HTMLElement): HudDom {
 
   const gear = element('div', 'chapter-hud__gear');
   const gearHead = element('div', 'chapter-hud__panel-head');
-  const gearTitle = element('h2', 'chapter-hud__panel-title', 'Garage');
+  const gearTitle = element('h2', 'chapter-hud__panel-title', 'Vehicle');
   const vehicleCurrent = element('span', 'chapter-hud__panel-note', 'Handcart');
   gearHead.append(gearTitle, vehicleCurrent);
   const vehicleGroup = element('div', 'chapter-hud__vehicle');
@@ -1014,7 +1014,9 @@ function buildHudDom(mount: HTMLElement): HudDom {
   dispatchButton.disabled = true;
   dispatchRow.append(dispatchStatus, dispatchButton);
 
-  dock.append(ordersPanel, routePanel, actionsPanel, dispatchRow);
+  const workspace = element('div', 'chapter-hud__workspace');
+  workspace.append(ordersPanel, routePanel, actionsPanel);
+  dock.append(coach, workspace, dispatchRow);
 
   /* Chapter end ------------------------------------------------------------ */
   const complete = element('div', 'chapter-hud__complete');
@@ -1078,7 +1080,7 @@ function buildHudDom(mount: HTMLElement): HudDom {
   const helpCoach = button('chapter-hud__button chapter-hud__help-coach', 'Show in-game tips');
   helpDialog.append(helpTop, guideTitle, guide, landingHelpTitle, landingHelp, controlsTitle, controlsTouch, keyList, helpCoach);
 
-  root.append(top, coach, dock, complete, helpDialog);
+  root.append(top, dock, complete, helpDialog);
   mount.append(root);
 
   return {
@@ -1495,6 +1497,7 @@ export function createChapterHud(
 
   function createLiftRow(landingId: string): LiftRowEntry {
     const row = document.createElement('tr');
+    row.dataset.district = landingId;
     const nameCell = document.createElement('td');
     nameCell.className = 'chapter-hud__lift-landing';
     const name = element('span', 'chapter-hud__lift-name');
