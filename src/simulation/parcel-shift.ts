@@ -1,11 +1,14 @@
 import type { ChapterLeg, StopId, VehicleKind } from '../shared/first-lift';
 import { parcelTrip } from './chapter';
 
-export const PARCEL_TOTAL = 120;
+export const PARCEL_TOTAL = 300;
 export const PARCEL_STOPS = [
   { id: 'fish-market', name: 'Fish Market', through: 24 },
   { id: 'bakery', name: 'Market Bakery', through: 60 },
-  { id: 'lighthouse', name: 'Lighthouse Point', through: PARCEL_TOTAL },
+  { id: 'lighthouse', name: 'Lighthouse Point', through: 120 },
+  { id: 'chandlery', name: 'Chandlery', through: 160 },
+  { id: 'general-store', name: 'General Store', through: 220 },
+  { id: 'post-office', name: 'Post Office', through: PARCEL_TOTAL },
 ] as const satisfies readonly { id: StopId; name: string; through: number }[];
 
 export const PARCEL_GEAR = [
@@ -15,7 +18,7 @@ export const PARCEL_GEAR = [
 ] as const satisfies readonly { name: string; capacity: number; unlock: number; vehicle: VehicleKind }[];
 
 export function parcelStopFor(delivered: number) {
-  return PARCEL_STOPS.find(({ through }) => delivered < through) ?? PARCEL_STOPS[2];
+  return PARCEL_STOPS.find(({ through }) => delivered < through) ?? PARCEL_STOPS[PARCEL_STOPS.length - 1];
 }
 
 export function createParcelShift(saved?: unknown) {

@@ -26,7 +26,7 @@ export const CHAPTER_ANCHORS: readonly WorldAnchor[] = [
     if (anchor.id === 'lighthouse') return { ...anchor, position: { x: 32, y: 7.4, z: -35 } };
     return anchor;
   }),
-  { id: 'chandlery', name: 'Chandlery', kind: 'destination', position: { x: -15, y: .25, z: 5 } },
+  { id: 'chandlery', name: 'Chandlery', kind: 'destination', position: { x: -15, y: .2, z: 0 } },
   { id: 'bakery', name: 'Bakery', kind: 'destination', position: { x: -4, y: 2.8, z: -19 } },
   { id: 'general-store', name: 'General Store', kind: 'destination', position: { x: -12, y: 2.4, z: -16 } },
   { id: 'post-office', name: 'Post Office', kind: 'destination', position: { x: 14, y: 7.0, z: -31 } },

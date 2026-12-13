@@ -11,14 +11,14 @@ describe('first-person courier', () => {
     game.move(0, -1, .1);
     game.move(0, -1, .1);
     game.interact();
-    expect(game.snapshot()).toMatchObject({ carrying: 1, stock: 119, delivered: 0 });
+    expect(game.snapshot()).toMatchObject({ carrying: 1, stock: 299, delivered: 0 });
     game.interact();
     expect(game.snapshot().delivered).toBe(0);
 
     for (let step = 0; step < 87; step += 1) game.move(-1, 0, .1);
     for (let step = 0; step < 5; step += 1) game.move(0, -1, .1);
     game.interact();
-    expect(game.snapshot()).toMatchObject({ carrying: 0, stock: 119, delivered: 1 });
+    expect(game.snapshot()).toMatchObject({ carrying: 0, stock: 299, delivered: 1 });
     game.interact();
     expect(game.snapshot().delivered).toBe(1);
   });
@@ -32,7 +32,7 @@ describe('first-person courier', () => {
     expect(empty.snapshot().canUpgrade).toBe(true);
     empty.upgrade();
     empty.interact();
-    expect(empty.snapshot()).toMatchObject({ carrying: 6, stock: 111 });
+    expect(empty.snapshot()).toMatchObject({ carrying: 6, stock: 291 });
   });
 
   it('keeps the player out of the water and warehouse', () => {
@@ -42,4 +42,20 @@ describe('first-person courier', () => {
     for (let step = 0; step < 40; step += 1) game.move(0, 1, .1);
     expect(game.snapshot().z).toBeLessThanOrEqual(11.25);
   });
+});
+
+it('conserves parcels through partial delivery, reload and unloading at the depot', () => {
+  const game = createCourierShift(fishDoor, { delivered: 3, gear: 1, x: 5.3, z: 7 });
+  game.interact();
+  game.returnLoad();
+  expect(game.snapshot()).toMatchObject({ carrying: 0, stock: 297 });
+  game.interact(true);
+  expect(game.snapshot().carrying).toBe(1);
+  const atDoor = createCourierShift(fishDoor, { ...game.serialize(), carrying: 6, x: -33, z: 6 });
+  atDoor.interact(true);
+  atDoor.returnLoad();
+  expect(atDoor.snapshot()).toMatchObject({ delivered: 4, carrying: 5, stock: 291 });
+  const restored = createCourierShift(fishDoor, atDoor.serialize());
+  restored.interact();
+  expect(restored.snapshot()).toMatchObject({ delivered: 9, carrying: 0, stock: 291 });
 });

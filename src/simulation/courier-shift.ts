@@ -62,13 +62,17 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
       if (canStand(nextX, z)) x = nextX;
       if (canStand(x, nextZ)) z = nextZ;
     },
-    interact() {
+    returnLoad() {
+      if (Math.hypot(x - PILE.x, z - PILE.z) <= REACH) carrying = 0;
+    },
+    interact(single = false) {
       if (!inReach() || delivered === PARCEL_TOTAL) return;
       if (carrying) {
-        delivered += carrying;
-        carrying = 0;
+        const quantity = single ? 1 : carrying;
+        delivered += quantity;
+        carrying -= quantity;
       } else {
-        carrying = Math.min(PARCEL_GEAR[gear].capacity, parcelStopFor(delivered).through - delivered);
+        carrying = single ? 1 : Math.min(PARCEL_GEAR[gear].capacity, parcelStopFor(delivered).through - delivered);
       }
     },
     upgrade() {
@@ -84,6 +88,7 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
         stop: parcelStopFor(delivered),
         gear: PARCEL_GEAR[gear],
         canUpgrade: nearby && !carrying && next !== undefined && delivered >= next.unlock,
+        canReturn: carrying > 0 && Math.hypot(x - PILE.x, z - PILE.z) <= REACH,
         stock: PARCEL_TOTAL - delivered - carrying,
       };
     },

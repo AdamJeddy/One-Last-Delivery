@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createParcelShift, PARCEL_TOTAL } from './parcel-shift';
 
 describe('parcel shift', () => {
-  it('starts on foot, increases capacity, and clears all three stops', () => {
+  it('starts on foot, increases capacity, and clears all six stops', () => {
     const shift = createParcelShift();
     expect(shift.snapshot()).toMatchObject({ walking: true, count: 1, stock: PARCEL_TOTAL });
     shift.upgrade();
@@ -21,7 +21,7 @@ describe('parcel shift', () => {
       trips += 1;
     }
     expect([...capacities]).toEqual([1, 6, 20]);
-    expect([...stops]).toEqual(['fish-market', 'bakery', 'lighthouse']);
+    expect([...stops]).toEqual(['fish-market', 'bakery', 'lighthouse', 'chandlery', 'general-store', 'post-office']);
     expect(shift.snapshot()).toMatchObject({ delivered: PARCEL_TOTAL, stock: 0, activity: 'complete' });
   });
 
@@ -29,10 +29,10 @@ describe('parcel shift', () => {
     const shift = createParcelShift();
     shift.start();
     shift.tick(shift.snapshot().preview.durationMs + 100);
-    expect(shift.snapshot()).toMatchObject({ delivered: 1, stock: 119, activity: 'return' });
+    expect(shift.snapshot()).toMatchObject({ delivered: 1, stock: 299, activity: 'return' });
     const restored = createParcelShift(shift.serialize());
-    expect(restored.snapshot()).toMatchObject({ delivered: 1, stock: 119, activity: 'return' });
+    expect(restored.snapshot()).toMatchObject({ delivered: 1, stock: 299, activity: 'return' });
     restored.tick(60_000);
-    expect(restored.snapshot()).toMatchObject({ delivered: 1, stock: 119, activity: 'idle' });
+    expect(restored.snapshot()).toMatchObject({ delivered: 1, stock: 299, activity: 'idle' });
   });
 });

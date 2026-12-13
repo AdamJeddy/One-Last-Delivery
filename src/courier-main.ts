@@ -29,7 +29,9 @@ mount.innerHTML = `
   <section class="courier-actions"  aria-label="Parcel controls">
     <p id="courier-load" aria-live="polite"></p>
     <button id="courier-interact" type="button" hidden></button>
-    <button id="courier-upgrade" type="button" hidden></button>
+    <button id="courier-single" type="button" hidden></button>
+    <button id="courier-return" type="button" hidden></button>
+    <button id="courier-upgrade"  type="button" hidden></button>
   </section>
   <div class="courier-pad" aria-label="Movement controls">
     <button type="button" data-move="KeyW" aria-label="Move forward">↑</button>
@@ -56,6 +58,8 @@ const bearing = mount.querySelector<HTMLElement>('#courier-bearing')!;
 const destination = mount.querySelector<HTMLElement>('#courier-destination')!;
 const load = mount.querySelector<HTMLElement>('#courier-load')!;
 const interact = mount.querySelector<HTMLButtonElement>('#courier-interact')!;
+const single = mount.querySelector<HTMLButtonElement>('#courier-single')!;
+const unload = mount.querySelector<HTMLButtonElement>('#courier-return')!;
 const upgrade = mount.querySelector<HTMLButtonElement>('#courier-upgrade')!;
 const scene = createChapterScene({
   canvas,
@@ -78,7 +82,24 @@ function text(node: HTMLElement, value: string): void {
 }
 
 function save() { writeSave(game.serialize()); }
-function takeAction() { game.interact(); save(); render(0); }
+let receipt = '';
+let receiptUntil = 0;
+function takeAction(one = false) {
+  const before = game.snapshot();
+  game.interact(one);
+  const delivered = game.snapshot().delivered - before.delivered;
+  if (delivered) {
+    receipt = '✓ ' + delivered + ' delivered · ' + before.stop.name;
+    receiptUntil = performance.now() + 1600;
+  }
+  save();
+  render(0);
+}
+function returnLoad() {
+  game.returnLoad();
+  save();
+  render(0);
+}
 function takeUpgrade() { game.upgrade(); save(); render(0); }
 function look(x: number, y: number) {
   yaw += x * .003;
@@ -103,6 +124,8 @@ document.addEventListener('keydown', (event) => {
     event.preventDefault();
     keys.add(event.code);
   }
+  if (!event.repeat && event.code === 'KeyF') takeAction(true);
+  if (!event.repeat && event.code === 'KeyR') returnLoad();
   if (!event.repeat && (event.code === 'KeyE' || event.code === 'KeyQ')) {
     event.preventDefault();
     if (event.code === 'KeyE') takeAction();
@@ -148,7 +171,9 @@ for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-move]')) {
   button.addEventListener('lostpointercapture', () => keys.delete(code));
 }
 
-interact.addEventListener('click', takeAction);
+interact.addEventListener('click', () => takeAction());
+single.addEventListener('click', () => takeAction(true));
+unload.addEventListener('click', returnLoad);
 upgrade.addEventListener('click', takeUpgrade);
 
 function render(delta: number): void {
@@ -182,10 +207,16 @@ function render(delta: number): void {
     });
     if (here) hint = 'Empty hands · Follow the arrow back to the depot';
   }
+  single.hidden = !started || !state.nearby || quantity < 2;
+  text(single, action + ' one' + (touch.matches ? '' : ' [F]'));
+  unload.hidden = !started || !state.canReturn;
+  text(unload, 'Return load' + (touch.matches ? '' : ' [R]'));
+  if (state.canReturn) hint = 'Follow the arrow to ' + state.stop.name;
+  if (performance.now() < receiptUntil) hint = receipt;
   tip.hidden = !hint || !started;
   text(tip, hint);
   interact.hidden = !state.nearby || !started;
-  text(interact, action + (touch.matches ? '' : ' [E]'));
+  text(interact, action + (quantity > 1 ? ' all' : '') + (touch.matches ? '' : ' [E]'));
   upgrade.hidden = !state.canUpgrade || !started;
   if (state.canUpgrade && state.next) text(upgrade, `Use ${state.next.name.toLowerCase()}${touch.matches ? '' : ' [Q]'}`);
 
