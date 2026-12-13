@@ -66,7 +66,7 @@ function accentHex(accent: number): string {
   return `#${accent.toString(16).padStart(6, '0')}`;
 }
 
-function buildFishMarket(
+export function buildFishMarket(
   factory: PrimitiveFactory,
 ): { structure: THREE.Group; accent: number } {
   const structure = new THREE.Group();
@@ -138,7 +138,7 @@ function buildFishMarket(
   return { structure, accent: FISH_MARKET_ACCENT };
 }
 
-function buildLighthouse(
+export function buildLighthouse(
   factory: PrimitiveFactory,
 ): { structure: THREE.Group; accent: number; lanternMaterial: THREE.MeshStandardMaterial } {
   const structure = new THREE.Group();

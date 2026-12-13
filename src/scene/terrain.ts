@@ -48,6 +48,38 @@ function applyPlateau(
 }
 
 /**
+ * A flattened town terrace authored by the chapter layer (market square, upper
+ * terrace). Terrain shape is shared by the renderer, the cart shadow and the
+ * authored roads, so terraces are installed once when the chapter scene is
+ * built and removed on dispose.
+ */
+export interface TownTerrace {
+  readonly x: number;
+  readonly z: number;
+  readonly height: number;
+  /** Radius that is fully flattened. */
+  readonly flatRadius: number;
+  /** Outer radius where the terrace blends back into the hillside. */
+  readonly blendRadius: number;
+}
+
+let townTerraces: readonly TownTerrace[] = [];
+
+/**
+ * Installs the chapter town's flattened terraces. The milestone-1 demo never
+ * calls this, so `terrainHeight` behaves byte-for-byte as it did before and the
+ * fallback demo keeps its original ground.
+ */
+export function setTownTerraces(terraces: readonly TownTerrace[]): void {
+  townTerraces = terraces;
+}
+
+/** Removes any installed chapter terraces (called when the chapter scene dies). */
+export function clearTownTerraces(): void {
+  townTerraces = [];
+}
+
+/**
  * Height of the stylised hillside at a world position. Designed so the authored
  * anchors from `WORLD_ANCHORS` sit almost exactly on the ground: the depot yard
  * is flat, the fish market has a low harbour shelf and the lighthouse stands on
@@ -60,6 +92,22 @@ export function terrainHeight(x: number, z: number): number {
   height = applyPlateau(height, x, z, 0, 1.5, 0.2, 5, 8);
   height = applyPlateau(height, x, z, -25, 9, 0.42, 3.4, 7);
   height = applyPlateau(height, x, z, 19, -20, 5.2, 4.2, 9);
+
+  // Chapter-2 town terraces are cut into the slope on top of the base terrain.
+  // The demo's layout leaves this list empty, so its ground does not move.
+  for (let index = 0; index < townTerraces.length; index += 1) {
+    const terrace = townTerraces[index]!;
+    height = applyPlateau(
+      height,
+      x,
+      z,
+      terrace.x,
+      terrace.z,
+      terrace.height,
+      terrace.flatRadius,
+      terrace.blendRadius,
+    );
+  }
 
   // Let the ground slide under the waterline at the harbour edge.
   if (z > COAST_Z - 1.5) {

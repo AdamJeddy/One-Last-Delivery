@@ -2,7 +2,7 @@
 
 A browser incremental game about delivering parcels in a steep seaside town. Start with a handcart at the waterfront and build a delivery network that can carry one final parcel to the summit observatory.
 
-Run the waterfront demo with `npm ci` followed by `npm run dev`. Open the URL printed by Vite. Choose a stop and send your handcart. Collect the next parcel after each delivery and buy the faster cargo bike once you have 50 credits. Deliver all eight parcels to finish the shift.
+Run `npm ci` followed by `npm run dev` and open the URL printed by Vite. **The First Lift** starts with a Fish Market order. Batch orders, compare vehicle routes, and choose a lift landing to finish the chapter. Progress saves in the current browser. Add `?chapter=waterfront` to play the earlier eight-parcel demo.
 
 - [Game concept](docs/game-concept.md) describes the core loop, the town, and what makes route building interesting.
 - [Progression and pacing](docs/progression-and-pacing.md) maps the campaign, estimates stage lengths, and scopes the first playable slice.

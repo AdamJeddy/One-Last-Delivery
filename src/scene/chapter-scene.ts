@@ -1,0 +1,452 @@
+/**
+ * Chapter-2 scene entry point.
+ *
+ * `createChapterScene` owns exactly one WebGL renderer/canvas context and
+ * renders the six-address town, the two lift landings and the animated cable
+ * car from the immutable `ChapterSnapshot`. It reuses the milestone-1 building
+ * blocks (environment, depot, vehicle models, route renderer, primitives) and
+ * adds the chapter-only layers under `src/scene/chapter-*.ts`. The old demo
+ * entry (`src/scene/index.ts`) is untouched, so `?chapter=waterfront` keeps
+ * working unchanged.
+ *
+ * The scene never mutates simulation state. It reads:
+ *   - `snapshot.orders` / `selected` / `stage` for the marker states,
+ *   - `snapshot.previews` / `selectedPlanId` for the preview route,
+ *   - `snapshot.activeLeg` + `snapshot.progress` for the vehicle pose and the
+ *     cable-car ride,
+ *   - `snapshot.landing` / `liftReady` / `canRelocate` for the lift placement,
+ *   - `snapshot.scene.cart` as a fallback pose for idle time.
+ * Marker taps are reported through `callbacks.onDestinationSelect`.
+ */
+
+import * as THREE from 'three';
+import type { GameSnapshot, RouteView, Vec3, VehicleKind } from '../shared/contract';
+import type { ChapterLeg, ChapterPreview, ChapterSnapshot } from '../shared/first-lift';
+import type { WaterfrontSceneOptions } from '../shared/scene-contract';
+import { buildChapterLift } from './chapter-lift';
+import {
+  CHAPTER_FRAMING,
+  applyChapterTerrain,
+  resolveChapterWorld,
+  restoreChapterTerrain,
+} from './chapter-layout';
+import { buildChapterMarkers, type ChapterMarker, type ChapterMarkerLayer } from './chapter-markers';
+import { buildChapterTown } from './chapter-town';
+import { buildChapterVehicle, type ChapterVehiclePose } from './chapter-vehicle';
+import { buildDepot } from './depot';
+import { PrimitiveFactory } from './primitives';
+import { createRouteRenderer, type RouteRenderer } from './route';
+import { createSceneStage } from './stage';
+import { buildEnvironment } from './terrain';
+import { DisposableBag } from './utils';
+
+export interface ChapterScene {
+  update(snapshot: ChapterSnapshot, deltaMs: number): void;
+  resize(width: number, height: number): void;
+  dispose(): void;
+}
+
+const MAX_FRAME_DELTA_MS = 120;
+const DRAG_THRESHOLD_PX = 6;
+
+const HORIZON_COLOR = 0xf1e4c9;
+const FOG_COLOR = 0xe2e5d3;
+const FOG_NEAR = 130;
+const FOG_FAR = 380;
+const BASE_FOV = 42;
+const PORTRAIT_FOV = 56;
+const CAMERA_DIRECTION = { x: 0.535, y: 0.514, z: 0.66 };
+const DEPOT_FALLBACK = { x: 0, y: 0.2, z: 1.5 };
+
+interface SampledPose {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly headingRad: number;
+}
+
+/** Accepts either 0..1 or a 0..100 percentage, clamped. */
+function normalizeProgress(value: number | undefined): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  const normalized = value > 1.5 ? value / 100 : value;
+  return Math.min(1, Math.max(0, normalized));
+}
+
+function polylineLength(points: readonly Vec3[]): number {
+  let total = 0;
+  for (let index = 1; index < points.length; index += 1) {
+    const from = points[index - 1]!;
+    const to = points[index]!;
+    total += Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+  }
+  return total;
+}
+
+/** Samples a pose along a polyline for the cart presentation layer. */
+function samplePolyline(points: readonly Vec3[], t: number): SampledPose | null {
+  if (points.length < 2) return null;
+  const total = polylineLength(points);
+  if (total < 1e-5) {
+    const only = points[0]!;
+    return { x: only.x, y: only.y, z: only.z, headingRad: 0 };
+  }
+  let target = Math.min(1, Math.max(0, t)) * total;
+  for (let index = 1; index < points.length; index += 1) {
+    const from = points[index - 1]!;
+    const to = points[index]!;
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const dz = to.z - from.z;
+    const segment = Math.hypot(dx, dy, dz);
+    if (target <= segment || index === points.length - 1) {
+      const local = segment < 1e-6 ? 0 : Math.min(1, target / segment);
+      return {
+        x: from.x + dx * local,
+        y: from.y + dy * local,
+        z: from.z + dz * local,
+        headingRad: Math.atan2(dx, dz),
+      };
+    }
+    target -= segment;
+  }
+  const last = points[points.length - 1]!;
+  return { x: last.x, y: last.y, z: last.z, headingRad: 0 };
+}
+
+/**
+ * Builds the two path sources the scene can draw: the leg in progress and the
+ * selected preview. The lift leg is intentionally skipped because the cable
+ * itself (with the moving gondola) communicates that ride.
+ */
+function routeViewFromLegs(
+  legs: readonly ChapterLeg[],
+  id: string,
+  name: string,
+): RouteView | null {
+  const points: Vec3[] = [];
+  let durationMs = 0;
+  let destinationId = 'destination';
+  for (const leg of legs) {
+    destinationId = leg.to;
+    if (leg.mode === 'lift') continue;
+    durationMs += leg.durationMs;
+    for (const point of leg.points) {
+      const last = points[points.length - 1];
+      if (
+        last === undefined ||
+        Math.hypot(point.x - last.x, point.y - last.y, point.z - last.z) > 0.05
+      ) {
+        points.push(point);
+      }
+    }
+  }
+  if (points.length < 2) return null;
+  return {
+    id,
+    destinationId,
+    name,
+    points,
+    distanceM: polylineLength(points),
+    travelTimeMs: Math.max(1, durationMs),
+  };
+}
+
+function selectedPreview(snapshot: ChapterSnapshot): ChapterPreview | null {
+  const previews: readonly ChapterPreview[] = snapshot.previews ?? [];
+  if (snapshot.selectedPlanId !== null) {
+    for (const preview of previews) {
+      if (preview.id === snapshot.selectedPlanId) return preview;
+    }
+  }
+  const selectedIds = new Set(snapshot.selected ?? []);
+  for (const preview of previews) {
+    if (selectedIds.has(preview.id)) return preview;
+  }
+  return null;
+}
+
+function sceneSnapshotOf(snapshot: ChapterSnapshot): GameSnapshot | null {
+  return (snapshot.scene as GameSnapshot | undefined) ?? null;
+}
+
+function resolveVehicle(snapshot: ChapterSnapshot, sceneSnapshot: GameSnapshot | null): VehicleKind {
+  if (snapshot.vehicle === 'bike' || snapshot.vehicle === 'handcart') return snapshot.vehicle;
+  const fallback = sceneSnapshot?.shift?.vehicle;
+  return fallback === 'bike' ? 'bike' : 'handcart';
+}
+
+/** Chooses the pose to present: active leg first, legacy cart snapshot second. */
+function resolveVehiclePose(
+  snapshot: ChapterSnapshot,
+  sceneSnapshot: GameSnapshot | null,
+): ChapterVehiclePose {
+  const vehicle = resolveVehicle(snapshot, sceneSnapshot);
+  const leg = snapshot.activeLeg ?? null;
+  const activity = snapshot.activity;
+  const points = leg?.points ?? [];
+
+  const legIsRiding =
+    leg !== null &&
+    leg.mode !== 'lift' &&
+    points.length >= 2 &&
+    (activity === 'travel' || activity === 'return' || activity === 'transfer');
+  if (legIsRiding) {
+    const sampled = samplePolyline(points, normalizeProgress(snapshot.progress));
+    if (sampled !== null) {
+      return { ...sampled, vehicle, moving: true };
+    }
+  }
+
+  const cart = sceneSnapshot?.cart;
+  if (cart !== undefined) {
+    return {
+      x: cart.position.x,
+      y: cart.position.y,
+      z: cart.position.z,
+      headingRad: cart.headingRad,
+      vehicle,
+      moving: cart.phase === 'en-route',
+    };
+  }
+
+  return { ...DEPOT_FALLBACK, headingRad: 0, vehicle, moving: false };
+}
+
+export function createChapterScene(options: WaterfrontSceneOptions): ChapterScene {
+  const { canvas, callbacks } = options;
+
+  // Chapter terraces must exist before any layer samples terrainHeight.
+  applyChapterTerrain();
+
+  const bag = new DisposableBag();
+  const factory = new PrimitiveFactory(bag);
+  const stage = createSceneStage({
+    canvas,
+    background: HORIZON_COLOR,
+    fogColor: FOG_COLOR,
+    fogNear: FOG_NEAR,
+    fogFar: FOG_FAR,
+    baseFov: BASE_FOV,
+    portraitFov: PORTRAIT_FOV,
+    cameraNear: 0.5,
+    cameraFar: 900,
+    direction: CAMERA_DIRECTION,
+    center: CHAPTER_FRAMING.center,
+    radius: CHAPTER_FRAMING.radius,
+    padding: 1.06,
+    targetDrop: 1.0,
+    minDistance: 32,
+    maxDistance: 170,
+    minPolarAngle: 0.38,
+    maxPolarAngle: 1.28,
+  });
+  const { scene, camera, renderer } = stage;
+
+  const world = resolveChapterWorld(options.world);
+  const environment = buildEnvironment({
+    scene,
+    world,
+    bag,
+    factory,
+    anisotropy: stage.anisotropy,
+  });
+  const depot = buildDepot({
+    scene,
+    world,
+    bag,
+    factory,
+    anisotropy: stage.anisotropy,
+    signKicker: 'Parcels · the first lift',
+  });
+  const town = buildChapterTown({
+    scene,
+    bag,
+    factory,
+    anisotropy: stage.anisotropy,
+  });
+  const markers: ChapterMarkerLayer = buildChapterMarkers(
+    scene,
+    bag,
+    factory,
+    stage.anisotropy,
+  );
+  const lift = buildChapterLift(scene, bag, factory, stage.anisotropy);
+  const vehicle = buildChapterVehicle(scene, bag, factory);
+  const route: RouteRenderer = createRouteRenderer({
+    scene,
+    bag,
+    factory,
+    anisotropy: stage.anisotropy,
+  });
+
+  let elapsedSeconds = 0;
+  let disposed = false;
+  let lastCursor = '';
+
+  const raycaster = new THREE.Raycaster();
+  const pointerNdc = new THREE.Vector2();
+  const pointer = {
+    active: false,
+    id: -1,
+    startX: 0,
+    startY: 0,
+    dragDistance: 0,
+    multiTouch: false,
+    hovered: null as ChapterMarker | null,
+  };
+
+  const movePointerToNdc = (event: PointerEvent): void => {
+    const bounds = canvas.getBoundingClientRect();
+    const width = bounds.width || 1;
+    const height = bounds.height || 1;
+    pointerNdc.set(
+      ((event.clientX - bounds.left) / width) * 2 - 1,
+      -((event.clientY - bounds.top) / height) * 2 + 1,
+    );
+  };
+
+  const pickMarker = (event: PointerEvent): ChapterMarker | null => {
+    movePointerToNdc(event);
+    raycaster.setFromCamera(pointerNdc, camera);
+    const intersections = raycaster.intersectObjects(markers.hitTargets as THREE.Object3D[], false);
+    for (const intersection of intersections) {
+      const marker = markers.markerForObject(intersection.object);
+      if (marker !== null) return marker;
+    }
+    return null;
+  };
+
+  const setHovered = (marker: ChapterMarker | null): void => {
+    if (pointer.hovered === marker) return;
+    pointer.hovered = marker;
+    markers.setHovered(marker);
+  };
+
+  const onPointerDown = (event: PointerEvent): void => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (pointer.active) {
+      if (event.pointerId !== pointer.id) pointer.multiTouch = true;
+      return;
+    }
+    pointer.active = true;
+    pointer.id = event.pointerId;
+    pointer.startX = event.clientX;
+    pointer.startY = event.clientY;
+    pointer.dragDistance = 0;
+    pointer.multiTouch = false;
+  };
+
+  const onPointerMove = (event: PointerEvent): void => {
+    if (pointer.active && event.pointerId === pointer.id) {
+      const distance = Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY);
+      if (distance > pointer.dragDistance) pointer.dragDistance = distance;
+      return;
+    }
+    if (event.pointerType === 'mouse' || event.pointerType === 'pen') {
+      setHovered(pickMarker(event));
+    }
+  };
+
+  const onPointerUp = (event: PointerEvent): void => {
+    if (!pointer.active || event.pointerId !== pointer.id) return;
+    const wasClick = !pointer.multiTouch && pointer.dragDistance <= DRAG_THRESHOLD_PX;
+    pointer.active = false;
+    pointer.id = -1;
+    pointer.multiTouch = false;
+    if (!wasClick) {
+      if (event.pointerType === 'mouse') setHovered(pickMarker(event));
+      return;
+    }
+    const marker = pickMarker(event);
+    setHovered(marker);
+    if (marker === null || !marker.state.selectable) return;
+    callbacks.onDestinationSelect(marker.storeId);
+  };
+
+  const onPointerCancel = (event: PointerEvent): void => {
+    if (event.pointerId !== pointer.id) return;
+    pointer.active = false;
+    pointer.id = -1;
+    pointer.multiTouch = false;
+  };
+
+  const onPointerLeave = (): void => {
+    if (pointer.active) return;
+    setHovered(null);
+  };
+
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerup', onPointerUp);
+  canvas.addEventListener('pointercancel', onPointerCancel);
+  canvas.addEventListener('pointerleave', onPointerLeave);
+
+  const update = (snapshot: ChapterSnapshot, deltaMs: number): void => {
+    if (disposed) return;
+    const deltaSeconds = THREE.MathUtils.clamp(deltaMs, 0, MAX_FRAME_DELTA_MS) / 1000;
+    elapsedSeconds += deltaSeconds;
+
+    const sceneSnapshot = sceneSnapshotOf(snapshot);
+    environment.update(elapsedSeconds, deltaSeconds);
+    depot.update(elapsedSeconds, deltaSeconds);
+    town.update(elapsedSeconds, deltaSeconds);
+    markers.update(snapshot, elapsedSeconds, deltaSeconds);
+    lift.update(snapshot, elapsedSeconds, deltaSeconds);
+    vehicle.update(resolveVehiclePose(snapshot, sceneSnapshot), deltaSeconds);
+
+    // The active city leg wins; otherwise show the selected plan preview.
+    const activeLeg = snapshot.activeLeg ?? null;
+    const activeRoute =
+      activeLeg !== null ? routeViewFromLegs([activeLeg], `active:${activeLeg.mode}`, 'Active leg') : null;
+    if (activeRoute !== null) {
+      route.show(activeRoute, 'active');
+    } else {
+      const preview = selectedPreview(snapshot);
+      route.show(
+        preview !== null
+          ? routeViewFromLegs(preview.legs, `preview:${preview.id}`, preview.name)
+          : null,
+        'preview',
+      );
+    }
+    route.update(elapsedSeconds, deltaSeconds);
+
+    const hovered = pointer.hovered;
+    const cursor = hovered !== null && hovered.state.selectable ? 'pointer' : '';
+    if (cursor !== lastCursor) {
+      canvas.style.cursor = cursor;
+      lastCursor = cursor;
+    }
+
+    stage.update(deltaSeconds);
+    renderer.render(scene, camera);
+  };
+
+  const resize = (width: number, height: number): void => {
+    if (disposed) return;
+    stage.resize(width, height);
+  };
+
+  const dispose = (): void => {
+    if (disposed) return;
+    disposed = true;
+    canvas.removeEventListener('pointerdown', onPointerDown);
+    canvas.removeEventListener('pointermove', onPointerMove);
+    canvas.removeEventListener('pointerup', onPointerUp);
+    canvas.removeEventListener('pointercancel', onPointerCancel);
+    canvas.removeEventListener('pointerleave', onPointerLeave);
+    canvas.style.cursor = '';
+    route.dispose();
+    stage.dispose();
+    scene.clear();
+    bag.disposeAll();
+    restoreChapterTerrain();
+  };
+
+  // Give the canvas a sensible first size even before the host calls resize().
+  const initialWidth = canvas.clientWidth || canvas.parentElement?.clientWidth || 1280;
+  const initialHeight = canvas.clientHeight || canvas.parentElement?.clientHeight || 720;
+  resize(initialWidth, initialHeight);
+
+  return { update, resize, dispose };
+}

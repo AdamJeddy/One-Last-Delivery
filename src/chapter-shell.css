@@ -1,0 +1,14 @@
+.chapter-save-notice {
+  position: fixed;
+  top: 68px;
+  right: 12px;
+  z-index: 8;
+  max-width: calc(100vw - 24px);
+  margin: 0;
+  padding: 6px 9px;
+  border: 1px solid #b89c60;
+  border-radius: 4px;
+  color: #fff3cb;
+  background: #242f28;
+  font-size: 12px;
+}

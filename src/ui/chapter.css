@@ -1,0 +1,112 @@
+/* The First Lift HUD. Interactive panels sit over the harbour on wide screens
+   and form a scrollable command area below the map on a phone. */
+.chapter-hud {
+  --surface: #192924;
+  --control: #273c32;
+  --border: #60705b;
+  --accent: #f5cf70;
+  --secondary: #c7ccb5;
+  color: #f7f0db;
+  pointer-events: none;
+}
+
+.chapter-hud :is(h1, h2, h3, p, dl, ol) { margin: 0; }
+.chapter-hud button { border: 1px solid var(--border); border-radius: 4px; background: var(--control); padding: 6px 9px; }
+.chapter-hud button:hover:enabled { background: #365145; }
+.chapter-hud button:disabled { opacity: .55; }
+.chapter-hud button[aria-pressed='true'], .chapter-hud button.is-selected { border-color: var(--accent); background: #38462e; }
+
+.chapter-hud__top {
+  position: absolute; top: max(12px, env(safe-area-inset-top)); left: 16px; right: 16px;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+}
+.chapter-hud__brand, .chapter-hud__coach, .chapter-hud__dock, .chapter-hud__stat, .chapter-hud__help-button {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 5px; box-shadow: 0 3px 0 #0f1d16;
+}
+.chapter-hud__brand { padding: 8px 12px; }
+.chapter-hud__kicker, .chapter-hud__coach-step, .chapter-hud__panel-title, .chapter-hud__stat-label {
+  color: var(--accent); font-size: 10px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase;
+}
+.chapter-hud__title { font-size: 20px; font-weight: 850; }
+.chapter-hud__pips { display: flex; gap: 6px; padding: 4px 0 0; list-style: none; }
+.chapter-hud__pip { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--secondary); }
+.chapter-hud__pip-dot { border: 1px solid var(--border); padding: 0 4px; border-radius: 3px; }
+.chapter-hud__pip[aria-current='step'] .chapter-hud__pip-dot, .chapter-hud__pip.is-current .chapter-hud__pip-dot {
+  background: var(--accent); color: #2c2514; border-color: var(--accent);
+}
+.chapter-hud__stats { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
+.chapter-hud__stat { display: grid; gap: 2px; padding: 5px 9px; min-width: 46px; }
+.chapter-hud__stat-value { font-weight: 800; font-variant-numeric: tabular-nums; }
+.chapter-hud button.chapter-hud__help-button { pointer-events: auto; align-self: start; background: var(--surface); }
+.chapter-hud__help-glyph { padding-right: 4px; color: var(--accent); }
+.chapter-hud__coach { position: absolute; top: 113px; left: 16px; width: min(308px, calc(100% - 32px)); padding: 8px 12px 10px; border-top: 3px solid var(--accent); }
+.chapter-hud__coach-title { margin: 2px 0 !important; font-size: 16px; line-height: 1.2; }
+.chapter-hud__coach-detail { color: var(--secondary); font-size: 12px; }
+.chapter-hud button.chapter-hud__coach-skip { pointer-events: auto; margin-top: 5px; padding: 2px 5px; font-size: 11px; }
+.chapter-hud button.chapter-hud__help-coach { margin-top: 10px; }
+.chapter-hud__coach-progress { display: flex; align-items: center; gap: 7px; margin-top: 5px; font-size: 10px; }
+.chapter-hud__coach-track { flex: 1; height: 5px; overflow: hidden; background: var(--bevel); }
+.chapter-hud__coach-fill { height: 100%; background: var(--accent); }
+
+.chapter-hud__dock {
+  position: absolute; bottom: max(9px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+  width: min(1040px, calc(100% - 32px)); display: grid; grid-template-columns: 1.05fr 1fr 1.2fr;
+  max-height: 44dvh; overflow: auto; padding: 7px; pointer-events: auto;
+}
+.chapter-hud__panel { min-width: 0; padding: 7px; }
+.chapter-hud__panel + .chapter-hud__panel { border-left: 1px solid var(--border); }
+.chapter-hud__panel-head, .chapter-hud__batch-head { display: flex; justify-content: space-between; align-items: baseline; gap: 5px; margin-bottom: 4px; }
+.chapter-hud__panel-note, .chapter-hud__order-meta, .chapter-hud__plan-meta, .chapter-hud__empty,
+.chapter-hud__dispatch-status, .chapter-hud__lift-hint, .chapter-hud__last-leg,
+.chapter-hud__order-meta, .chapter-hud__batch-count { color: var(--secondary); font-size: 11px; }
+.chapter-hud__order-list, .chapter-hud__plans { display: grid; gap: 4px; max-height: 132px; overflow: auto; }
+.chapter-hud__order, .chapter-hud__plan { text-align: left; min-height: 41px; }
+.chapter-hud__order-top, .chapter-hud__plan { display: flex; justify-content: space-between; gap: 5px; }
+.chapter-hud__order-name, .chapter-hud__plan-name, .chapter-hud__batch-title { font-weight: 800; font-size: 12px; }
+.chapter-hud__order-pay, .chapter-hud__plan-pay { color: var(--accent); font-weight: 750; white-space: nowrap; font-size: 12px; }
+.chapter-hud__order-meta, .chapter-hud__plan-meta { display: block; }
+.chapter-hud__plan-tag { margin-left: 5px; font-size: 10px; color: var(--accent); }
+.chapter-hud__batch, .chapter-hud__plan-detail, .chapter-hud__lift, .chapter-hud__dispatch-row { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.chapter-hud__batch-list, .chapter-hud__legs { padding-left: 17px; font-size: 11px; }
+.chapter-hud__plan-total { font-size: 12px; font-weight: 700; }
+.chapter-hud__vehicle { display: flex; gap: 5px; }
+.chapter-hud__vehicle-option, .chapter-hud__buy, .chapter-hud__button { font-size: 11px; }
+.chapter-hud__buy { margin-top: 4px; }
+.chapter-hud__lift-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.chapter-hud__lift-table :is(th,td) { padding: 3px 2px; text-align: left; }
+.chapter-hud__lift-table .is-best { color: var(--accent); font-weight: 700; }
+.chapter-hud__lift-action { white-space: nowrap; }
+.chapter-hud__dispatch-row { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 7px; }
+.chapter-hud__dispatch-row .chapter-hud__primary { width: min(100%, 255px); flex: 0 0 auto; }
+.chapter-hud button.chapter-hud__primary {
+  display: block; margin-top: 5px; width: 100%; min-height: 38px; color: #302719;
+  background: var(--accent); border: 1px solid #a17b3c; border-bottom-width: 3px; font-weight: 850;
+}
+.chapter-hud button.chapter-hud__primary:hover:enabled { background: #ffe19a; }
+.chapter-hud button.chapter-hud__primary:disabled { background: var(--control); color: var(--secondary); }
+
+.chapter-hud :is(dialog,.chapter-hud__complete-card) { pointer-events: auto; color: #f7f0db; background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: 5px; padding: 16px; }
+.chapter-hud dialog { width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+.chapter-hud dialog::backdrop { background: #0e1c18c9; }
+.chapter-hud dialog :is(ol, ul) { padding-left: 1.2rem; }
+.chapter-hud dialog li { margin-block: .45rem; }
+.chapter-hud__complete { position: fixed; inset: 0; display: grid; place-items: center; background: #0e1c18ab; pointer-events: auto; }
+.chapter-hud__complete-card { width: min(410px, calc(100vw - 24px)); }
+.chapter-hud__complete-stats { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.chapter-hud__sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 730px) {
+  #app[data-chapter='first-lift'] .map { flex: 0 0 auto; height: clamp(310px, 58dvh, 540px); min-height: 0; }
+  .chapter-hud__top { top: max(7px, env(safe-area-inset-top)); left: 7px; right: 7px; }
+  .chapter-hud__stats { max-width: 55%; }
+  .chapter-hud__stats :is(.chapter-hud__stat:nth-child(3), .chapter-hud__stat:nth-child(4)),
+  .chapter-hud__pip-label { display: none; }
+  .chapter-hud__coach { left: 7px; top: 88px; padding: 6px 9px; width: min(235px, calc(100% - 14px)); }
+  .chapter-hud__dock { position: relative; inset: auto; transform: none; width: auto; max-height: none; grid-template-columns: repeat(2,minmax(0, 1fr)); border-radius: 0; }
+  .chapter-hud__panel--actions { grid-column: 1 / -1; }
+  .chapter-hud__panel--route { border-left: 0; }
+  .chapter-hud__panel--actions { border-left: 0 !important; border-top: 1px solid var(--border); }
+  .chapter-hud__order-list, .chapter-hud__plans { max-height: 160px; }
+  .chapter-hud__dispatch-row { display: block; }
+  .chapter-hud__dispatch-row .chapter-hud__primary { width: 100%; }
+}

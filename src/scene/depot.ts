@@ -15,6 +15,8 @@ export interface DepotOptions {
   bag: DisposableBag;
   factory: PrimitiveFactory;
   anisotropy: number;
+  /** Optional kicker line for the depot sign (the chapter names the town). */
+  signKicker?: string;
 }
 
 interface BobbingBoat {
@@ -58,6 +60,7 @@ function buildDepotBuilding(
   bag: DisposableBag,
   world: WorldLayout,
   anisotropy: number,
+  signKicker: string,
 ): THREE.Vector3 {
   const depotAnchor = findAnchor(world, 'depot') ?? findAnchorOfKind(world, 'depot');
   const anchor = depotAnchor
@@ -146,7 +149,7 @@ function buildDepotBuilding(
     root.add(windowPane);
   }
 
-  const signLabel = createLabelTexture('Harbour Depot', '#ffd479', 'Parcels · Milestone 1', anisotropy);
+  const signLabel = createLabelTexture('Harbour Depot', '#ffd479', signKicker, anisotropy);
   bag.add(signLabel.texture);
   const signMaterial = new THREE.MeshBasicMaterial({
     map: signLabel.texture,
@@ -302,7 +305,14 @@ function buildPierAndBoats(
 
 export function buildDepot(options: DepotOptions): DepotLayer {
   const { scene, world, factory } = options;
-  const depotAnchor = buildDepotBuilding(scene, factory, options.bag, world, options.anisotropy);
+  const depotAnchor = buildDepotBuilding(
+    scene,
+    factory,
+    options.bag,
+    world,
+    options.anisotropy,
+    options.signKicker ?? 'Parcels · Milestone 1',
+  );
   buildYard(scene, factory, depotAnchor, options.bag);
   const boats = buildPierAndBoats(scene, factory);
 
