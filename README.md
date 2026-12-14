@@ -10,6 +10,12 @@ Run `npm ci` followed by `npm run dev` and open the URL printed by Vite. The cam
 - From the waterfront, take either end of the outer loop to reach the northern neighbourhood. The windmill marks the west, the clock tower marks the centre and the water tower marks the east.
 - Press **T** in the warehouse before pickup to sort the next load for a bonus. Press **P** to pause. Progress saves in this browser.
 
+### Retro 3D
+
+The courier campaign starts in Retro 3D. Press **P**, choose **Art style**, then resume to compare it with Original. Both use the same campaign save. The style preference stays in this browser. Rendering quality controls the 3D canvas separately from the HUD.
+
+The [concept catalogue](docs/art/retro/index.html) shows the art targets. The playable pass uses a shared surface atlas, sky panorama and the existing town models with updated details. The catalogue includes proposed models beyond this pass.
+
 ### Fleet and warehouse
 
 - Press **B** at pickup to plan a two-stop run. Hold **Shift** to brake while driving. Press **V** to park, **X** beside the vehicle to transfer parcels, then **V** to get back in.

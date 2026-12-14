@@ -154,7 +154,9 @@ try {
   readable.checked = localStorage.getItem('old-large') === 'yes';
 } catch { /* Use defaults when storage is unavailable. */ }
 function applyDisplay() {
-  scene.setResolution(Number(detail.value));
+  // Preserve crisp HTML instrumentation over a lower resolution 3D viewport.
+  const retroScale = detail.value === '0.75' ? .6 : detail.value === '2' ? 1.25 : .8;
+  scene.setResolution(style.value === 'retro' ? retroScale : Number(detail.value));
   document.body.classList.toggle('retro',style.value === 'retro');
   document.body.classList.toggle('large-prompts', readable.checked);
   try {

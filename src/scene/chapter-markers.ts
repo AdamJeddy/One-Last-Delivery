@@ -604,6 +604,7 @@ function createStoreMarker(
   };
 
   const building = buildStoreKind(factory, layout, ground);
+  building.group.name = 'permanent-storefront';
   root.add(building.group);
 
   // Door apron + parcel drop ring, placed on the real ground height at the door.

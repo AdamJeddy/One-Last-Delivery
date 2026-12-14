@@ -281,16 +281,19 @@ export function buildParcelPile(scene: THREE.Scene, factory: PrimitiveFactory): 
       const z = 3.66 - Math.floor(slot / 4) * .94 - layer * .04;
       const box = factory.box(.88, .56, .85, slot % 3 === 0 ? 0xc68a55 : 0xb47744);
       box.position.set(x, groundAt(x, z) + .28 + layer * .56, z);
-      box.receiveShadow = false;
+      // Stagger the seams without moving cartons into the driving lane.
+      box.scale.x = .92 + .055*Math.cos(layer+slot);
+      box.rotation.y = .085*Math.sin(layer*4+slot);
+      box.receiveShadow = true;
       const tape = factory.box(.17, .019, .85, 0xe4b779);
       tape.position.y = .28;
       box.add(tape);
       if (slot < 4) {
-        const seal = factory.box(.17, .19, .012, 0xe4b779, { castShadow: false });
+        const seal = factory.box(.17, .19, .012, (layer+slot)%5 ? 0xe4b779 : 0xb83822, { castShadow: false });
         seal.position.set(0, .19, .426);
         box.add(seal);
         const label = factory.box(.22, .13, .012, 0xffefd2, { castShadow: false });
-        label.position.set(slot % 2 ? .23 : -.23, -.09, .426);
+        label.position.set((slot+layer)%2 ? .23 : -.23, -.09, .426);
         box.add(label);
       }
       scene.add(box);
@@ -434,7 +437,8 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
   if (firstPerson) {
     const furniture = scene.getObjectByName('life-street-furniture');
     const apron = scene.getObjectByName('warehouse:ground');
-    batchScenery(scene, [furniture, apron].filter((item): item is THREE.Object3D => !!item), bag);
+    const shops = scene.getObjectsByProperty('name','permanent-storefront');
+    batchScenery(scene, [...shops, furniture, apron].filter((item): item is THREE.Object3D => !!item), bag);
   }
   const vehicle = firstPerson ? null : buildChapterVehicle(scene, bag, factory);
   const route: RouteRenderer = createRouteRenderer({

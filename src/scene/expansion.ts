@@ -640,6 +640,7 @@ function buildBridge(ctx: ExpansionContext): void {
   deckMaterial.polygonOffsetFactor = -3;
   deckMaterial.polygonOffsetUnits = -3;
   const deck = factory.box(EXPANSION_BRIDGE.width, 0.3, length, 0x9b8c74);
+  deck.name = 'timber-deck';
   deck.position.set(EXPANSION_BRIDGE.x, deckY - 0.15, middleZ);
   deck.receiveShadow = true;
   deck.castShadow = true;

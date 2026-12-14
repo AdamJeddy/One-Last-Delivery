@@ -16,7 +16,7 @@ export function prepareSurfaces(scene: THREE.Scene, dynamic = false) {
     const timber = box && Math.max(box.width,box.depth) > .6 && Math.min(box.width,box.depth)<.6;
     const roof = box && box.height < .45 && Math.max(box.width,box.depth) >= 2 && Math.abs(node.rotation.x)+Math.abs(node.rotation.z) > .15;
     const surface = dynamic ? 5 : node.name === 'harbour-sea' ? 4 : node.name === 'harbour-road' ? 2 :
-      roof ? 3 : wall ? 0 : timber ? 1 : 5;
+      node.name === 'timber-deck' ? 1 : roof ? 3 : wall ? 0 : timber ? 1 : 5;
     for(let i=0;i<p.count;i++){
       const x = Math.abs(n.getX(i)), y = Math.abs(n.getY(i)), z = Math.abs(n.getZ(i));
       const top = y > x && y > z;
@@ -34,9 +34,9 @@ if (retroOn > 0.5) {
   vec2 st = vHarbour.xy;
   float strength = 1.;
   if (id == 4.) {
-    st *= vec2(.32,1.9);
+    st *= vec2(.14, .78);
     st.x += sin(st.y*.9+harbourTime)*.06;
-    st.y += harbourTime*.18;
+    st.y += harbourTime*.065;
     diffuseColor.rgb = vec3(.065,.15,.26);
     id = 2.;
     strength = 2.25;
@@ -52,6 +52,12 @@ if (retroOn > 0.5) {
   vec2 atlas = vec2(mod(id,2.),1.-floor(id*.5));
   vec2 cell = (floor(fract(st)*96.)+.5)/96.;
   float texel = textureGrad(harbourMap, (atlas+cell)*.5, dFdx(st)*.5,dFdy(st)*.5).r;
+  if(vHarbour.z>3.5 && vHarbour.z<4.5){
+    vec2 ripple=floor(st*vec2(24.,12.));
+    float wave=fract(sin(dot(ripple,vec2(73.3,9.31)))*479.7);
+    float nearWater = 1.-smoothstep(8.,48.,length(vViewPosition));
+    texel+=nearWater*(.09*(wave-.5)+.16*smoothstep(.95,1.,wave));
+  }
   float detail = clamp(1.+(texel-.39)*strength*3.3,.26,1.85);
   diffuseColor.rgb *= detail;
   diffuseColor.rgb = mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),.14);
