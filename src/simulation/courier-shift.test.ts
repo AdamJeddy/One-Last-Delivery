@@ -16,9 +16,16 @@ describe('first-person courier', () => {
     expect(game.snapshot()).toMatchObject({ nearby: true, atShop: true });
     game.interact();
     expect(game.snapshot()).toMatchObject({ carrying: 1, canReturn: true });
-    const door = createCourierShift(fishDoor, { x: -28, z: 5.3, carrying: 1 });
+    const door = createCourierShift(fishDoor, { x: -27.9, z: 5.3, carrying: 1 });
     door.interact();
     expect(door.snapshot()).toMatchObject({ nearby: false, delivered: 0 });
+  });
+
+  it.each([0, 3, 5, 6])('offers and accepts a handoff at five metres with gear %i', gear => {
+    const game = createCourierShift(fishDoor, { x: -28, z: 5.3, gear, carrying: 1 });
+    expect(game.snapshot().nearby).toBe(true);
+    game.interact();
+    expect(game.snapshot()).toMatchObject({ delivered: 1, carrying: 0 });
   });
 
   it('allows pickup at spawn and requires walking to the door', () => {

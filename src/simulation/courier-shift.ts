@@ -21,7 +21,7 @@ type SavedShift = {
 const PILE = { x: 5.3, z: 6.75 };
 const START = { x: 10, z: 10.4 };
 const PICKUP_RADIUS = 7.5;
-const DELIVERY_RADIUS = 2.1;
+const DELIVERY_RADIUS = 5;
 
 
 const buildings = CHAPTER_ANCHORS

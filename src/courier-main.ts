@@ -586,7 +586,7 @@ function render(delta: number): void {
     text(interact, (raised ? 'Load' : 'Lift') + (touch.matches ? '' : ' [E]'));
   }
   const vehicle = state.activeGear >= 3 ? 'bike' as const : 'handcart' as const;
-  const routeId = state.carrying && distance > 3 ? state.stop.id : '';
+  const routeId = state.carrying && !state.nearby ? state.stop.id : '';
   if (routeId !== guideId) {
     guideId = routeId;
     guides = [];

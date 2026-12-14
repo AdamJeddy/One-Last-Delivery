@@ -27,7 +27,7 @@ The [concept catalogue](docs/art/retro/index.html) shows the art targets. The pl
 
 - Press **G** or tap **Set down** to leave your load in the world. Follow the gold dot and recover it with **E** within three metres. Your save and the depot stock both account for the reserved load.
 - Hold **F** to stack or hand over parcels one by one. Quick hands accelerates repeat transfers. Strength increases capacity from the backpack onwards. Reach expands the depot radius up to 12 metres.
-- Between 2.1 and 6 metres, aim at the mat and press **Space** to throw one eligible parcel. A misdirected single parcel lands nearby. When carrying a stack, turn towards the mat before throwing. Fragile, heavy, oversized and final parcels need a direct handoff.
+- Within 5 metres of the destination, press **E** to deliver on foot or from a vehicle. Beyond 5 metres and up to 6 metres, aim at the mat and press **Space** to throw one eligible parcel. A misdirected single parcel lands nearby. When carrying a stack, turn towards the mat before throwing. Fragile, heavy, oversized and final parcels need a direct handoff.
 - Make consecutive trips, hand over multiple parcels together and build reputation at each stop. The three bonuses each cap at 25%. Setting a load down or completing a late express trip resets the streak. Milestone payouts count personal deliveries only.
 - The town cycles through morning, sunset and night in ten minutes of scene time. The minimap highlights the outbound route and the way back after a handoff.
 
