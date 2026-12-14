@@ -20,6 +20,7 @@
  */
 
 import * as THREE from 'three';
+import { brandFleet } from './livery';
 import { buildAvenues } from './avenues';
 import { buildStreets } from './streets';
 import { buildDaylight } from './daylight';
@@ -80,6 +81,8 @@ interface ParcelSceneView {
   count?: number;
   gear?: number;
   parked?: FleetParked;
+  company?: string;
+  theme?: number;
   employees?: number;
   level?: number;
 }
@@ -407,6 +410,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
   const life = firstPerson && buildLife(scene, factory);
   const equipment = firstPerson && buildEquipment(camera, factory);
   const fleet = firstPerson && buildFleet(scene, factory);
+  const livery = firstPerson && brandFleet(scene, factory, bag);
   const warehouse = firstPerson && buildWarehouse(scene, factory);
   if (firstPerson) {
     for (const root of scene.children) {
@@ -623,6 +627,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
       if (looseParcel) looseParcel(placed?.x ?? 0, placed?.z ?? 0, placed?.count ?? 0, parcelView.kind ?? '', parcelView.address ?? '');
       if (life) life(elapsedSeconds);
       if (equipment) equipment(parcelView.gear ?? 0, parcelView.count ?? 0, parcelView.speed ?? 0, elapsedSeconds, parcelView.handling);
+      if (livery) livery(parcelView.company ?? 'Quay Post', parcelView.theme ?? 0);
       if (fleet) fleet(elapsedSeconds, parcelView.gear ?? 0, parcelView.employees ?? 0, parcelView.parked);
       if (warehouse) warehouse(elapsedSeconds, parcelView.level ?? 0, parcelView.stock);
     }

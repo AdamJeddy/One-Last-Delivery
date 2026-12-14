@@ -16,6 +16,9 @@ export function createShop(game: ReturnType<typeof createCourierShift>, changed:
       <p>${state.cash} cr available · ${state.gear.name}</p>
       <div class="stocklist"></div>
       <details><summary>Company and milestones</summary>
+      <label>Fleet name <input maxlength="18" id="fleet-name"></label>
+      <label>Paint <select id="fleet-paint"><option>Teal</option><option>Navy</option><option>Plum</option></select></label>
+      <button id="brand">Apply to van and truck</button>
       <p>${state.employees} couriers · ${state.auto} delivered by staff</p>
       <p>${sorting[state.level]} · ${state.boost} speed upgrades</p>
       <p>Sort at the warehouse, east of the depot. Look for the cyan square on your map.</p>
@@ -31,6 +34,15 @@ export function createShop(game: ReturnType<typeof createCourierShift>, changed:
         [state.gearIndex >= 3, 'On wheels'], [state.employees > 0, 'Employer'],
         [state.delivered >= 300, 'Town regular'], [state.auto >= 1000, 'Fleet manager'],
       ].map(([earned, label]) => (earned ? '✓ ' : '○ ') + label).join(' · ')}</p></details>`;
+    const company = dialog.querySelector<HTMLInputElement>('#fleet-name')!;
+    const paint = dialog.querySelector<HTMLSelectElement>('#fleet-paint')!;
+    company.value = state.company;
+    paint.selectedIndex = state.theme;
+    dialog.querySelector<HTMLButtonElement>('#brand')!.onclick = () => {
+      game.brand(company.value, paint.selectedIndex);
+      changed();
+      draw();
+    };
     const list = dialog.querySelector('.stocklist')!;
     function offer(key: keyof typeof state.prices, name: string) {
       const price = state.prices[key];

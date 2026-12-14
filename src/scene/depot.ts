@@ -149,6 +149,45 @@ function buildDepotBuilding(
     root.add(windowPane);
   }
 
+  if (isCourierTown()) {
+    const trim = (x:number,y:number,z:number,w:number,h:number,d:number,color:number) => {
+      const part = factory.box(w,h,d,color);
+      part.position.set(x,y,z);
+      root.add(part);
+      return part;
+    };
+    const ocean = 0x21505a;
+    const cream = 0xffedbe;
+    for (const x of [-2.6,-.6]) {
+      trim(x,1.7,2.91,.065,1.14,.05,ocean);
+      trim(x,1.72,2.91,1.5,.065,.05,ocean);
+      trim(x,1.05,2.88,1.87,.13,.38,cream);
+    }
+    for (let i = 0; i < 14; i++) {
+      const x = -3.68 + i * .32;
+      const tone = i % 2 ? cream : 0xc34e32;
+      trim(x,2.48,3.19,.32,.07,.92,tone).rotation.x = .18;
+      trim(x,2.31,3.63,.32,.19,.065,tone);
+    }
+    trim(2.1,1.24,2.94,1.63,2.44,.06,ocean);
+    trim(2.1,1.81,2.99,1.23,.7,.05,0x93b2ad);
+    trim(2.1,1.81,3.04,.06,.7,.06,cream);
+    trim(2.1,.8,2.99,1.26,.94,.05,0x32636b);
+    trim(2.64,1.24,3.07,.23,.085,.13,0xeaa64f);
+    for (const x of [-4.45,4.45]) trim(x,2,2.84,.16,4,.16,ocean);
+    trim(0,4.73,3.1,9.48,.22,.22,ocean);
+    for (const side of [-1,1]) {
+      const panel = trim(0,5.22,side*1.53,9.65,.16,3.46,ocean);
+      panel.rotation.x = side*.34;
+      for (let i=-4; i<=4; i++) trim(i,5.33,side*1.53,.055,.08,3.46,0x46747a).rotation.x = side*.34;
+    }
+    trim(0,5.88,0,9.84,.14,.24,0x173e48);
+    for (const x of [-4.56,4.56]) for(let i=0;i<8;i++) {
+      trim(x,4.85+i*.12,0,.12,.125,5.55-i*.68,cream);
+    }
+    vent.visible = roofHut.visible = false;
+  }
+
   const signLabel = createLabelTexture('Harbour Depot', '#ffd479', signKicker, anisotropy);
   bag.add(signLabel.texture);
   const signMaterial = new THREE.MeshBasicMaterial({

@@ -479,7 +479,7 @@ function render(delta: number): void {
   scene.update(mapView, delta, {
     handling: state.handling, loose: flight ? null : state.loose, kind: state.kind, address: state.stop.name,
     flight,
-    parked: parked ?? undefined, gear: state.activeGear, count: state.carrying, speed: state.speed,
+    company: state.company, theme: state.theme, parked: parked ?? undefined, gear: state.activeGear, count: state.carrying, speed: state.speed,
     employees: state.employees, level: state.level,
     fov: settings.fov, delivered: state.delivered, walking: state.activeGear === 0, stock: state.stock / PARCEL_TOTAL,
     carrying: state.carrying > 0, eye: { x: state.x, z: state.z, yaw, pitch },

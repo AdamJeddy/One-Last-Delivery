@@ -10,6 +10,7 @@ type Stop = typeof PARCEL_STOPS[number]['id'];
 type Loose = CourierPoint & { count: number };
 type Parking = CourierPoint & { yaw: number; gear: number; count: number };
 type SavedShift = {
+  company?: string; theme?: number;
   parked?: Parking | null; ranks?: number[]; split?: number;
   streak?: number; rep?: number[]; reach?: number; strength?: number; handling?: number;
   loose?: Loose | null; sorted?: boolean; sortedLoads?: number; version?: number; cash?: number; trips?: number; employees?: number; level?: number; boost?: number; timer?: number; elapsed?: number; auto?: number; assignment?: number; delivered?: number; gear?: number; carrying?: number; x?: number; z?: number };
@@ -57,6 +58,8 @@ function integer(value: number | undefined, maximum: number): number {
 
 export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: unknown) {
   const data: SavedShift = saved && typeof saved === 'object' ? saved : {};
+  let company = typeof data.company === 'string' ? data.company.trim().slice(0,18) || 'Quay Post' : 'Quay Post';
+  let theme = integer(data.theme, 2);
   let delivered = integer(data.delivered, TOTAL);
   const legacy = data.version !== 2;
   const previous = integer(data.gear, legacy ? 2 : EQUIPMENT.length - 1);
@@ -201,6 +204,10 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
   }
 
   return {
+    brand(name:string, color:number) {
+      company = name.trim().slice(0,18) || 'Quay Post';
+      theme = integer(color, 2);
+    },
     train(branch: number) {
       const offer = talents(ranks)[branch];
       if (!atShop() || !offer?.available || cash < offer.price) return false;
@@ -304,7 +311,7 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
       const nextGear = EQUIPMENT[gear + 1];
       const next = nextGear && (strength || perks.capacity) ? { ...nextGear, capacity: maxLoad(gear + 1) } : nextGear;
       return {
-        ranks, parked, split, beside: beside(), activeGear: parked ? 0 : gear,
+        company, theme, ranks, parked, split, beside: beside(), activeGear: parked ? 0 : gear,
         reach, strength, handling, streak, reputation: rep[districtIndex()], pickupRadius: pickupRadius(), maxLoad: maxLoad(),
         x, z, delivered, carrying, complete, nearby: !complete && inReach(),
         next, target: target(), stop: currentStop(), gear: EQUIPMENT[gear], gearIndex: gear,
@@ -316,7 +323,7 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
       };
     },
     serialize() {
-      return { version: 2, parked: parked && { ...parked }, split, ranks: [...ranks], rep: [...rep], reach, strength, handling, streak, loose, sorted, sortedLoads, x, z, delivered, carrying, gear, level, employees, boost, cash, auto, assignment,
+      return { version: 2, company, theme, parked: parked && { ...parked }, split, ranks: [...ranks], rep: [...rep], reach, strength, handling, streak, loose, sorted, sortedLoads, x, z, delivered, carrying, gear, level, employees, boost, cash, auto, assignment,
         trips, timer: Math.floor(timer), elapsed: Math.floor(elapsed) };
     },
   };
