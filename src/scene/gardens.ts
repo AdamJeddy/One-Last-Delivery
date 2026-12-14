@@ -316,11 +316,11 @@ function buildHomeGarden(root: THREE.Group, factory: PrimitiveFactory, index: nu
     for (const side of [-1, 1]) {
       for (let step = 0; step < 3; step += 1) {
         leaves.push({
-          x: side * 2.18,
+          x: side * 2.28,
           y: 0.62 + step * 0.55,
-          z: FACADE_Z + 0.01,
-          scaleX: 1.2,
-          scaleY: 1.5,
+          z: FACADE_Z + 0.02,
+          scaleX: 0.8,
+          scaleY: 1.6,
           scaleZ: 0.45,
           color: LEAF_TONES[(index + step) % LEAF_TONES.length]!,
         });

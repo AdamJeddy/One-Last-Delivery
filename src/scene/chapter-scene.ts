@@ -20,6 +20,7 @@
  */
 
 import * as THREE from 'three';
+import { buildStreets } from './streets';
 import { buildDaylight } from './daylight';
 import { buildLooseParcel } from './loose-parcel';
 import { batchScenery } from './static-batches';
@@ -375,6 +376,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
   // equipment must never leave a frozen silhouette in the shadow map.
   if (firstPerson) {
     buildExpansion(scene, factory);
+    buildStreets(scene, factory);
     batchScenery(scene, [depotBuilding, ...scene.children.slice(townStart)], bag);
   }
   const daylight = firstPerson && buildDaylight(scene);

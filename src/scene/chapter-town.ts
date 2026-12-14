@@ -120,7 +120,7 @@ function buildStreetNumber(
   for (let digitIndex = 0; digitIndex < digits.length; digitIndex += 1) {
     const mask = DIGIT_SEGMENTS[digits[digitIndex]!] ?? 0;
     const centerX = x + (digitIndex - (digits.length - 1) / 2) * spacing;
-    const faceZ = z + .024;
+    const faceZ = z + .0215;
     if (mask & 0b0000001) horizontal.push({ x: centerX, y: y + .052, z: faceZ });
     if (mask & 0b0000010) vertical.push({ x: centerX + .028, y: y + .026, z: faceZ });
     if (mask & 0b0000100) vertical.push({ x: centerX + .028, y: y - .026, z: faceZ });
@@ -492,8 +492,6 @@ function buildHomes({ factory }: ChapterTownOptions, group: THREE.Group): void {
     const shutterTone = SHUTTER_TONES[index % SHUTTER_TONES.length]!;
     const trimTone = TRIM_TONES[index % TRIM_TONES.length]!;
     const porchTone = PORCH_TONES[index % PORCH_TONES.length]!;
-    // The house base was sampled at z + 2; the stoop sits slightly downhill.
-    const frontDrop = groundAt(x, z + 2.34) - base;
     const box = (w: number, h: number, d: number, color: number, dx: number, y: number, dz: number) => {
       const part = factory.box(w, h, d, color);
       part.position.set(dx, y, dz);
@@ -515,10 +513,10 @@ function buildHomes({ factory }: ChapterTownOptions, group: THREE.Group): void {
         box(.91, 1.09, .14, 0x345562, windowX, y, 2.04);
         box(.07, 1.1, .16, 0xf9deb1, windowX, y, 2.08);
         for (const flank of [-1, 1]) {
-          const shutterX = windowX + flank * .64;
-          shutterPanels.push({ x: shutterX, y, z: 2.03 });
+          const shutterX = windowX + flank * .67;
+          shutterPanels.push({ x: shutterX, y, z: 2.025 });
           for (const slatY of [-.32, 0, .32]) {
-            shutterSlats.push({ x: shutterX, y: y + slatY, z: 2.068 });
+            shutterSlats.push({ x: shutterX, y: y + slatY, z: 2.056 });
           }
         }
         lintels.push({ x: windowX, y: y + .72, z: 2.045 });
@@ -527,14 +525,14 @@ function buildHomes({ factory }: ChapterTownOptions, group: THREE.Group): void {
     }
     addInstances(
       home,
-      factory.boxGeometry(.42, 1.18, .05),
+      factory.boxGeometry(.22, 1.18, .05),
       factory.standard(shutterTone, { roughness: .88 }),
       shutterPanels,
       true,
     );
     addInstances(
       home,
-      factory.boxGeometry(.34, .035, .014),
+      factory.boxGeometry(.17, .035, .014),
       factory.standard(shutterTone, { roughness: .88 }),
       shutterSlats,
       false,
@@ -569,9 +567,11 @@ function buildHomes({ factory }: ChapterTownOptions, group: THREE.Group): void {
     // Porch: a two-step stone stoop for every house, then a varied canopy.
     const variant = index % 4;
     const stoopWidth = 1.46 + (index % 3) * .14;
-    const stoopBase = frontDrop + .24;
-    box(stoopWidth, .22, .26, 0x9c9285, 0, frontDrop + .13, 2.13);
-    box(stoopWidth + .14, .12, .2, 0x8a8175, 0, frontDrop + .07, 2.27);
+    // The steps are sunk below the front ground, so neither the sloping
+    // hillside nor the door threshold ever shows a gap.
+    const stoopBase = .22;
+    box(stoopWidth, .3, .26, 0x9c9285, 0, .07, 2.13);
+    box(stoopWidth + .14, .2, .2, 0x8a8175, 0, .02, 2.27);
     box(.72, .02, .22, 0x5a5550, 0, stoopBase + .01, 2.22);
     const postX = stoopWidth / 2 - .06;
     const beamY = stoopBase + 2.16;
