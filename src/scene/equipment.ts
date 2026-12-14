@@ -40,7 +40,7 @@ import type { PrimitiveFactory } from './primitives';
 import { damp } from './utils';
 
 const GEAR_COUNT = 7;
-const MAX_STACK_BOXES = 3;
+const MAX_STACK_BOXES = 4;
 const STACK_ENTER_SECONDS = 0.24;
 const STACK_LEAVE_SECONDS = 0.2;
 const GRAB_SECONDS = 0.42;
@@ -364,6 +364,7 @@ function buildParcelStack(factory: PrimitiveFactory): {
     { w: 0.24, h: 0.07, d: 0.18, color: PARCEL_DARK, x: 0.004, z: 0, ry: 0.06 },
     { w: 0.21, h: 0.065, d: 0.165, color: PARCEL_MID, x: -0.012, z: -0.006, ry: -0.08 },
     { w: 0.225, h: 0.06, d: 0.17, color: PARCEL_DEEP, x: 0.01, z: 0.006, ry: 0.05 },
+    { w: 0.185, h: 0.044, d: 0.148, color: PARCEL_MID, x: -0.008, z: 0, ry: -0.035 },
   ];
 
   let baseY = 0;
@@ -1078,7 +1079,7 @@ export function buildEquipment(
     visual.group.position.y = gearDrop;
 
     // Pickup/drop detection drives every gear's loading beat.
-    const desiredBoxes = Math.min(safeCount, MAX_STACK_BOXES);
+    const desiredBoxes = Math.min(safeCount, gearIndex === 1 ? MAX_STACK_BOXES : 3);
     if (firstCall) {
       syncStack(desiredBoxes, true);
     } else if (safeCount !== lastCount) {
@@ -1196,7 +1197,7 @@ export function buildEquipment(
     if (visual.stackMount) {
       cargo.group.position.set(
         visual.stackMount.x,
-        visual.stackMount.y + gearDrop + carrySway,
+        visual.stackMount.y + gearDrop + carrySway - (gearIndex === 1 ? .036 : 0),
         visual.stackMount.z,
       );
       cargo.group.rotation.set(0, visual.stackYaw ?? 0, 0);

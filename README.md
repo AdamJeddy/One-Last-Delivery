@@ -4,8 +4,8 @@ A 3D browser incremental game about clearing a depot full of parcels in a hillsi
 
 Run `npm ci` followed by `npm run dev` and open the URL printed by Vite. The first-person campaign starts on foot with 10,000 parcels. The first 300 serve six town stops. The next five districts take you from Garden Row to Air Cargo. Deliver the last parcel to Island Light yourself.
 
-- Walk with **WASD**, look with the mouse and press **E** beside the taped boxes. Follow the arrow and minimap to the marked mat and press **E** again. On touch screens, hold the arrows and drag the view.
-- Use **F** for one parcel and **R** to return a load at the depot. Face a nearby door and press **Space** to toss an eligible load.
+- Walk with **WASD**, hold **Shift** to sprint and look with the mouse. Press **E** within 7.5 metres of the depot pile, including at spawn. Follow the arrow and minimap to the marked mat and press **E** again. On touch screens, hold the arrows or Run and drag the view.
+- Use **F** to add or deliver one parcel at a time, **E** to fill the remaining space and **R** to return a load at the depot. Face a nearby door and press **Space** to toss an eligible load.
 - Press **Q** at the pile or warehouse to buy equipment, improve sorting and hire couriers. With the cargo bike or a larger vehicle, use **W/S** to drive and **A/D** to steer.
 - Press **T** in the warehouse before pickup to sort the next load for a bonus. Press **P** to pause. Progress saves in this browser.
 

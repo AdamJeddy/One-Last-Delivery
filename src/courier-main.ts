@@ -42,7 +42,7 @@ mount.innerHTML = `
     <button id="courier-upgrade"  type="button" hidden></button>
   </section>
   <div class="courier-pad" aria-label="Movement controls">
-    <button type="button" data-move="ShiftLeft" aria-label="Sprint">Run</button>
+    <button type="button" data-move="Run" aria-label="Sprint">Run</button>
     <button type="button" data-move="KeyW" aria-label="Move forward">↑</button>
     <button type="button" data-move="KeyA" aria-label="Move left">←</button>
     <button type="button" data-move="KeyS" aria-label="Move backward">↓</button>
@@ -59,7 +59,7 @@ mount.innerHTML = `
       <h2>Clear the parcel pile</h2>
       <p>Pick up a parcel right where you start. Follow the arrow to the delivery mat. Earn 30 credits to buy a backpack at the depot.</p>
       <p class="courier-desktop-guide"><kbd>WASD</kbd> walk · <kbd>Shift</kbd> sprint · Mouse look · <kbd>E</kbd> pick up or drop off</p>
-      <p class="courier-touch-guide">Hold ↑ to walk. Hold ↑ and Run to sprint. Drag the view to look around.</p>
+      <p class="courier-touch-guide">Hold ↑ to walk or Run to sprint. Drag the view to look around.</p>
       <button id="courier-start" type="button">Start walking</button>
     </section>
   </div>`;
@@ -137,17 +137,17 @@ function takeAction(one = false, throwing = false) {
       receiptUntil = performance.now() + 1100;
       return;
     }
-
   }
   game.interact(one, throwing);
   const after = game.snapshot();
   const delivered = after.delivered - before.delivered;
   if (throwing && delivered) flight = { ...before.target, elapsed: 0 };
   if (after.carrying > before.carrying) {
+    audio.cue('pickup');
     receipt = after.canTopUp ? (touch.matches ? 'Add one or fill your load' : 'F adds one more · E fills the load') : 'Loaded · ' + after.stop.name;
     receiptUntil = performance.now() + 900;
   }
-  if (game.snapshot().carrying > before.carrying) audio.cue('pickup');
+
   if (delivered) {
     audio.cue(game.snapshot().complete ? 'finish' : 'delivery');
     receipt = '✓ ' + delivered + ' delivered · +' + (game.snapshot().cash - before.cash) + ' cr';
@@ -246,9 +246,11 @@ single.addEventListener('click', () => takeAction(true));
 unload.addEventListener('click', returnLoad);
 upgrade.addEventListener('click', takeUpgrade);
 
+const runButton = mount.querySelector<HTMLButtonElement>('[data-move="Run"]')!;
 let lastRadar = -Infinity;
 function render(delta: number): void {
   const state = game.snapshot();
+  runButton.hidden = state.gearIndex >= 2;
   const distance = Math.hypot(state.target.x - state.x, state.target.z - state.z);
   const direction = Math.atan2(state.target.x - state.x, state.z - state.target.z);
   bearing.hidden = state.complete || state.nearby;
@@ -323,7 +325,10 @@ function render(delta: number): void {
   text(unload, 'Return load' + (touch.matches ? '' : ' [R]'));
   if (state.canReturn) hint = state.canTopUp
     ? 'Room for ' + (state.capacity - state.carrying) + ' more · ' + state.stop.name
-    : state.delivered < 3 ? (touch.matches ? 'Hold Run and ↑ to sprint' : 'Hold Shift to sprint') : '';
+    : state.delivered < 3 && state.gearIndex < 2 ? (touch.matches ? 'Hold Run to sprint' : 'Hold Shift to sprint') : '';
+  if (!state.carrying && !state.complete && !state.nearby && state.delivered > 0 && state.delivered < 4 && distance > 12) {
+    hint = state.cash >= 30 ? 'Backpack ready · Open the shop at the depot' : 'Return to the depot · ' + (30 - state.cash) + ' cr to your backpack';
+  }
   if (!toss.hidden) hint = touch.matches ? 'Face the mat and tap Throw' : 'Face the mat and press Space to throw';
   if (performance.now() < receiptUntil) hint = receipt;
   sort.hidden = !started || !state.atWarehouse || state.sorted || !!state.carrying || state.complete;
@@ -371,7 +376,10 @@ function render(delta: number): void {
     liftReady: false,
     canRelocate: false,
   };
-  if (flight && (flight.elapsed += delta) >= 460) flight = undefined;
+  if (flight) {
+    flight.elapsed += delta;
+    if (flight.elapsed >= 460) flight = undefined;
+  }
   scene.update(mapView, delta, {
     flight,
     gear: state.gearIndex, count: state.carrying, speed: state.speed,
@@ -403,7 +411,7 @@ function frame(now: number): void {
       const s = delta / 1000;
       yaw += (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * s * 1.8;
       pitch = Math.min(1.22, Math.max(-1.22, pitch + (Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'))) * s));
-      const forward = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
+      const forward = Number(keys.has('KeyW') || keys.has('Run')) - Number(keys.has('KeyS'));
       const right = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
       if (game.snapshot().gearIndex >= 3) {
         east = south = 0;
@@ -418,7 +426,7 @@ function frame(now: number): void {
         east += ((Math.sin(yaw) * forward + Math.cos(yaw) * right) / norm - east) * blend;
         south += ((-Math.cos(yaw) * forward + Math.sin(yaw) * right) / norm - south) * blend;
         if (Math.hypot(east, south) < .005) east = south = 0;
-        game.move(east, south, s, keys.has('ShiftLeft') || keys.has('ShiftRight'));
+        game.move(east, south, s, keys.has('Run') || keys.has('ShiftLeft') || keys.has('ShiftRight'));
       }
       if (now - savedAt > 2500) { save(); savedAt = now; }
     }
