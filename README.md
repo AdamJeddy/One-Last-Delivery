@@ -7,7 +7,7 @@ Run `npm ci` followed by `npm run dev` and open the URL printed by Vite. The cam
 - Walk with **WASD**, hold **Shift** to sprint and look with the mouse. Press **E** within 7.5 metres of the depot pile, including at spawn. Follow the arrow and minimap to the marked mat and press **E** again. On touch screens, hold the arrows or Run and drag the view.
 - Use **F** to add or deliver one parcel at a time, **E** to fill the remaining space and **R** to return a load at the depot. Face a nearby door and press **Space** to toss an eligible load.
 - Press **Q** at the pile or warehouse to buy equipment, improve sorting and hire couriers. With the cargo bike or a larger vehicle, use **W/S** to drive and **A/D** to steer. Riding a bike, scooter, van or truck switches to a third-person chase camera. The arrow keys also drive. Move the mouse, drag or use the right stick to look around independently. Press **C** or click the right stick to centre the camera. The camera follows again automatically while moving. Parking returns to first person. The minimap zooms out while riding to show upcoming turns.
-- From the waterfront, take either end of the outer loop to reach the northern neighbourhood. The windmill marks the west, the clock tower marks the centre and the water tower marks the east.
+- From the waterfront, take either end of the outer loop to reach the northern neighbourhood. The windmill marks the west, the clock tower marks the centre and the water tower marks the east. Follow the quay past the windmill turn for the west village, with two loops back to town.
 - Press **T** in the warehouse before pickup to sort the next load for a bonus. Press **P** to pause. Progress saves in this browser.
 
 ### Retro 3D
@@ -18,10 +18,12 @@ The [concept catalogue](docs/art/retro/index.html) shows the art targets. The pl
 
 ### Fleet and warehouse
 
-- Press **B** at pickup to plan a two-stop run. Hold **Shift** to brake while driving. Press **V** to park, **X** beside the vehicle to transfer parcels, then **V** to get back in.
+- Press **B** at pickup to plan a two-stop run. Hold **Shift** to brake while driving. Press **V** to park and get out. A parked van or truck opens its rear cargo doors automatically. Press **O** beside it to open or close them.
+- Stand beside your vehicle and press **X** to move a stack or **Z** to transfer one parcel. At the depot, park beside the pile, pick up a handful with **E**, then stow it in the vehicle. Press **V** to get back in.
+- Visit the Market Bakery or Post Office on foot with **I** near its delivery entrance. Walk to the counter and use **E** to hand off the load when that shop is your destination. Press **I** again to go back outside. The outdoor delivery mat also works.
 - With a trolley or better and a level 2 sorter, arrive empty at the warehouse. Press **L** to operate the forklift, **E** to lift, **W** to reach the dock and **E** to load. Press **L** to cancel.
 - Open **Q** for training and crew upgrades. Hired couriers work for up to one hour away. The last parcel always belongs to you. After the final handoff, keep your fleet for another round or retire it for a permanent pay bonus.
-- Open **P** for graphics, enlarged prompts, audio and save slots. Export a backup before importing another campaign.
+- Open **P** for graphics, enlarged prompts, audio and save slots. The chase camera has three distances. If a vehicle gets stuck, use **Recover to depot** to bring it and its load back. Export a backup before importing another campaign.
 
 ### Handling and rewards
 
