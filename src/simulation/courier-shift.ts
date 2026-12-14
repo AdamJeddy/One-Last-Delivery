@@ -10,6 +10,7 @@ type Stop = typeof PARCEL_STOPS[number]['id'];
 type Loose = CourierPoint & { count: number };
 type Parking = CourierPoint & { yaw: number; gear: number; count: number };
 type SavedShift = {
+  prestige?: number; laps?: number; staff?: number[]; wages?: number; savedAt?: number;
   company?: string; theme?: number;
   parked?: Parking | null; ranks?: number[]; split?: number;
   streak?: number; rep?: number[]; reach?: number; strength?: number; handling?: number;
@@ -57,7 +58,7 @@ function integer(value: number | undefined, maximum: number): number {
 }
 
 export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: unknown) {
-  const data: SavedShift = saved && typeof saved === 'object' ? saved : {};
+  const data: SavedShift = saved && typeof saved === 'object' ? { ...saved } : {};
   let company = typeof data.company === 'string' ? data.company.trim().slice(0,18) || 'Quay Post' : 'Quay Post';
   let theme = integer(data.theme, 2);
   let delivered = integer(data.delivered, TOTAL);
@@ -66,6 +67,10 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
   let gear = legacy ? [0, 2, 3][previous] : previous;
   let cash = legacy ? delivered * 10 : integer(data.cash, 1_000_000);
   let employees = integer(data.employees, 5);
+  const prestige = integer(data.prestige, 20);
+  const laps = integer(data.laps, 100000);
+  const staff = Array.from({length:5}, (_, i) => integer(data.staff?.[i], 3));
+  let wages = integer(data.wages, 10000000);
   let level = integer(data.level, 3);
   let boost = integer(data.boost, 3);
   let trips = integer(data.trips, TOTAL);
@@ -94,6 +99,7 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
   let split = delivered < TOTAL - 1 ? integer(data.split, reserved()) : 0;
   const currentStop = () => split ? ROUNDS[(districtIndex() + 1) % 6] : roundAt(delivered);
   const beside = () => !!parked && Math.hypot(x - parked.x, z - parked.z) <= 3.6;
+  const staffPeriod = () => [18000, 12000, 8000, 5000][level] / (1 + perks.automation);
   let timer = integer(data.timer, 86_400_000);
   let elapsed = integer(data.elapsed, 86_400_000);
   let speed = 0;
@@ -190,7 +196,7 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
     const index = ROUNDS.indexOf(currentStop());
     const personal = delivered - auto;
     const chain = kind === 'Express' && timer > 15000 ? 0 : streak + 1;
-    cash += Math.round(deliveryReward(rate + (sorted ? 5 : 0), count, chain, rep[index]) * (1 + perks.reward + (split ? .2 : 0)))
+    cash += Math.round(deliveryReward(rate + (sorted ? 5 : 0), count, chain, rep[index]) * (1 + perks.reward + prestige * .05 + (split ? .2 : 0)))
       + milestoneBonus(personal, personal + count);
     rep[index] += count;
     delivered += count;
@@ -203,7 +209,47 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
     }
   }
 
+  function dispatch(ms:number) {
+    if (!employees || delivered >= TOTAL - 1) return;
+    elapsed += ms;
+    const period = staffPeriod();
+    const runs = Math.floor(elapsed / period);
+    if (!runs) return;
+    elapsed %= period;
+    const district = delivered < 300 ? 0 : delivered < 3000 ? 1 : 2;
+    const available = Math.min(TOTAL - 1, roundAt(delivered).through) - delivered - reserved();
+    const crew = staff.slice(0, employees).reduce((sum, rank) => sum + 1 + rank, 0);
+    const count = Math.max(0, Math.min(available, runs * crew * (1 + level) * (assignment === district ? 3 : 1)));
+    auto += count;
+    delivered += count;
+    wages += count;
+    cash += count * 5;
+  }
+
   return {
+    offline(now: number) {
+      const previous = data.savedAt;
+      if (typeof previous !== 'number' || !Number.isFinite(previous) || previous >= now) return 0;
+      data.savedAt = now;
+      const before = auto;
+      dispatch(Math.min(3600000, now - previous));
+      return auto - before;
+    },
+    promote(i: number) {
+      if (!atShop() || !Number.isInteger(i) || i < 0 || i >= employees || staff[i] >= 3) return false;
+      const price = 250 * (staff[i] + 1);
+      if (cash < price) return false;
+      cash -= price;
+      staff[i]++;
+      return true;
+    },
+    nextCampaign(keepEquipment: boolean) {
+      if (delivered !== TOTAL) return null;
+      const common = {version:2, company, theme, laps:laps+1};
+      return keepEquipment
+        ? {...common, prestige, gear, cash, staff, employees, level, boost, reach, strength, handling, ranks}
+        : {...common, prestige: Math.min(20, prestige + 1)};
+    },
     brand(name:string, color:number) {
       company = name.trim().slice(0,18) || 'Quay Post';
       theme = integer(color, 2);
@@ -270,18 +316,7 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
     tick(ms: number) {
       if (delivered >= TOTAL || !Number.isFinite(ms) || ms <= 0) return;
       if (reserved()) timer += ms;
-      if (!employees) return;
-      elapsed += ms;
-      const period = [18000, 12000, 8000, 5000][level] / (1 + perks.automation);
-      if (elapsed < period) return;
-      const runs = Math.floor(elapsed / period);
-      elapsed %= period;
-      const district = delivered < 300 ? 0 : delivered < 3000 ? 1 : 2;
-      const available = Math.min(TOTAL - 1, roundAt(delivered).through) - delivered - reserved();
-      const count = Math.max(0, Math.min(available, runs * employees * (1 + level) * (assignment === district ? 3 : 1)));
-      auto += count;
-      delivered += count;
-      cash += count * 5;
+      dispatch(ms);
     },
     assign() {
       if (employees && atShop()) assignment = (assignment + 1) % 3;
@@ -311,6 +346,7 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
       const nextGear = EQUIPMENT[gear + 1];
       const next = nextGear && (strength || perks.capacity) ? { ...nextGear, capacity: maxLoad(gear + 1) } : nextGear;
       return {
+        prestige, laps, staff, wages, staffProgress: elapsed / staffPeriod(), workStop:roundAt(delivered),
         company, theme, ranks, parked, split, beside: beside(), activeGear: parked ? 0 : gear,
         reach, strength, handling, streak, reputation: rep[districtIndex()], pickupRadius: pickupRadius(), maxLoad: maxLoad(),
         x, z, delivered, carrying, complete, nearby: !complete && inReach(),
@@ -323,7 +359,7 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
       };
     },
     serialize() {
-      return { version: 2, company, theme, parked: parked && { ...parked }, split, ranks: [...ranks], rep: [...rep], reach, strength, handling, streak, loose, sorted, sortedLoads, x, z, delivered, carrying, gear, level, employees, boost, cash, auto, assignment,
+      return { version: 2, prestige, laps, staff: [...staff], wages, company, theme, parked: parked && { ...parked }, split, ranks: [...ranks], rep: [...rep], reach, strength, handling, streak, loose, sorted, sortedLoads, x, z, delivered, carrying, gear, level, employees, boost, cash, auto, assignment,
         trips, timer: Math.floor(timer), elapsed: Math.floor(elapsed) };
     },
   };

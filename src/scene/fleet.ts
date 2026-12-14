@@ -51,6 +51,7 @@ export type FleetUpdate = (
   gear: number,
   employees: number,
   parked?: FleetParked,
+  path?: readonly Point2[], progress?: number,
 ) => void;
 
 type PartOptions = StandardMaterialOptions & MeshFlags;
@@ -983,17 +984,17 @@ function pushTurn(
  * by U-turns at the depot apron and on Market Square, resampled to an even
  * spacing so position, heading and slope are cheap to look up each frame.
  */
-function buildCourierLoop(): CourierLoop {
-  const outbound = offsetLane(COURIER_ROUTE, LANE_OFFSET);
-  const inbound = offsetLane(COURIER_ROUTE, -LANE_OFFSET);
+function buildCourierLoop(route: readonly Point2[] = COURIER_ROUTE): CourierLoop {
+  const outbound = offsetLane(route, LANE_OFFSET);
+  const inbound = offsetLane(route, -LANE_OFFSET);
 
-  const end = COURIER_ROUTE[COURIER_ROUTE.length - 1]!;
-  const endPrevious = COURIER_ROUTE[COURIER_ROUTE.length - 2]!;
+  const end = route[route.length - 1]!;
+  const endPrevious = route[route.length - 2]!;
   const endForward = normalize2(end.x - endPrevious.x, end.z - endPrevious.z);
   const endNormal = { x: -endForward.z, z: endForward.x };
 
-  const start = COURIER_ROUTE[0]!;
-  const startNext = COURIER_ROUTE[1]!;
+  const start = route[0]!;
+  const startNext = route[1]!;
   const startForward = normalize2(startNext.x - start.x, startNext.z - start.z);
   const startNormal = { x: -startForward.z, z: startForward.x };
 
@@ -1115,8 +1116,8 @@ export function buildFleet(scene: THREE.Scene, factory: PrimitiveFactory): Fleet
   }
   trimShadowCasters([...vehicles.map((vehicle) => vehicle.group), ...riders.map((rider) => rider.group)]);
 
-  const loop = buildCourierLoop();
-  const riderPhase = loop.length / MAX_EMPLOYEES;
+  let loop = buildCourierLoop();
+  let lastPath: readonly Point2[] | undefined;
 
   const parkedZ = BAY_X.map(() => ROW_Z);
   const wheelAngle = BAY_X.map(() => 0);
@@ -1124,7 +1125,12 @@ export function buildFleet(scene: THREE.Scene, factory: PrimitiveFactory): Fleet
   let lastTime = 0;
   let initialised = false;
 
-  return (timeSeconds: number, gear: number, employees: number, parked?: FleetParked): void => {
+  return (timeSeconds: number, gear: number, employees: number, parked?: FleetParked, path?: readonly Point2[], progress?: number): void => {
+    if (path && path !== lastPath) {
+      loop = buildCourierLoop(path);
+      lastPath = path;
+    }
+    const riderPhase = loop.length / MAX_EMPLOYEES;
     const time = Number.isFinite(timeSeconds) ? timeSeconds : lastTime;
     const gap = initialised ? time - lastTime : 0;
     const snap = !initialised || gap > SNAP_GAP_SECONDS;
@@ -1181,7 +1187,7 @@ export function buildFleet(scene: THREE.Scene, factory: PrimitiveFactory): Fleet
 
       // Keep the unwrapped travel distance for wheel/pedal animation; only the
       // position lookup wraps around the loop every lap.
-      const travelled = time * RIDE_SPEED + riderPhase * index;
+      const travelled = (progress === undefined ? time * RIDE_SPEED : progress * loop.length) + riderPhase * index;
       const distance = ((travelled % loop.length) + loop.length) % loop.length;
       const sample = sampleCourierLoop(loop, distance);
       const ahead = sampleCourierLoop(loop, distance + RIDE_TILT_SAMPLE);

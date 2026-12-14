@@ -1729,7 +1729,7 @@ function buildDepotJunction(ctx: ExpansionContext): void {
 
 function buildWayfinding(ctx: ExpansionContext): void {
   const island = findDistrict('island');
-  buildPostSign(ctx, districtArt(ctx, island), 5.6, 10.6, 0, 2.2);
+  buildPostSign(ctx, districtArt(ctx, island), -5.6, 10.8, Math.PI, 1.65);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -2410,7 +2410,7 @@ export function buildExpansion(scene: THREE.Scene, factory: PrimitiveFactory): v
   };
 
   const roads = buildRoadNetwork(ctx);
-  buildDepotJunction(ctx);
+  if (!isCourierTown()) buildDepotJunction(ctx);
   buildBridge(ctx);
   buildIslandTerrain(ctx);
   for (const district of EXPANSION_DISTRICTS) {

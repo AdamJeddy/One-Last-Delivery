@@ -17,6 +17,7 @@ const SAVE_KEY = 'one-last-delivery-courier-v1';
 const mount = document.querySelector<HTMLElement>('#app');
 if (!mount) throw new Error('Game container is missing.');
 const game = createCourierShift(deliveryDoor, readChapterSave(SAVE_KEY));
+const offlineCount = game.offline(Date.now());
 const writeSave = createChapterSaveWriter(SAVE_KEY);
 mount.dataset.chapter = 'courier';
 mount.innerHTML = `
@@ -57,6 +58,8 @@ mount.innerHTML = `
     <h2>One last delivery</h2>
     <p>The island light is on again. You cleared all 10,000 parcels.</p>
     <p id="ending-stats"></p>
+    <button id="continue-crew">Keep fleet and start another 10,000</button>
+    <button id="prestige">Retire fleet for +5% permanent pay</button>
     <button id="again">Start a new campaign</button>
   </section>
   <div class="courier-start">
@@ -142,7 +145,21 @@ mount.querySelector('#again')!.addEventListener('click', () => {
   writeSave({});
   location.reload();
 });
+for (const keep of [true,false]) {
+  const button = mount.querySelector<HTMLButtonElement>(keep ? '#continue-crew' : '#prestige')!;
+  button.hidden = !keep && game.snapshot().prestige >= 20;
+  button.onclick = () => {
+    const next = game.nextCampaign(keep);
+    if (!next || !writeSave(next)) return;
+    restarting = true;
+    location.reload();
+  };
+}
 const atStart = game.snapshot();
+if (offlineCount) {
+  intro.querySelector('h2')!.textContent = 'Crew delivered ' + offlineCount + ' while away';
+  writeSave({...game.serialize(), savedAt: Date.now()});
+}
 let yaw = Math.atan2(atStart.target.x - atStart.x, atStart.z - atStart.target.z);
 let pitch = -.1;
 let started = false;
@@ -162,7 +179,7 @@ function text(node: HTMLElement, value: string): void {
   if (node.textContent !== value) node.textContent = value;
 }
 
-function save() { if (!restarting) writeSave(game.serialize()); }
+function save() { if (!restarting) writeSave({...game.serialize(), savedAt:Date.now()}); }
 let nextSingle = 0;
 let receipt = '';
 let receiptUntil = 0;
@@ -480,6 +497,7 @@ function render(delta: number): void {
     handling: state.handling, loose: flight ? null : state.loose, kind: state.kind, address: state.stop.name,
     flight,
     company: state.company, theme: state.theme, parked: parked ?? undefined, gear: state.activeGear, count: state.carrying, speed: state.speed,
+    workPath: streets.find(s => s.stop.id === state.workStop.id)?.out, workProgress: state.staffProgress,
     employees: state.employees, level: state.level,
     fov: settings.fov, delivered: state.delivered, walking: state.activeGear === 0, stock: state.stock / PARCEL_TOTAL,
     carrying: state.carrying > 0, eye: { x: state.x, z: state.z, yaw, pitch },

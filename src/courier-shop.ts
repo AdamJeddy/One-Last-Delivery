@@ -19,6 +19,7 @@ export function createShop(game: ReturnType<typeof createCourierShift>, changed:
       <label>Fleet name <input maxlength="18" id="fleet-name"></label>
       <label>Paint <select id="fleet-paint"><option>Teal</option><option>Navy</option><option>Plum</option></select></label>
       <button id="brand">Apply to van and truck</button>
+      <p>Completed campaigns · ${state.laps} · Prestige +${state.prestige * 5}%</p>
       <p>${state.employees} couriers · ${state.auto} delivered by staff</p>
       <p>${sorting[state.level]} · ${state.boost} speed upgrades</p>
       <p>Sort at the warehouse, east of the depot. Look for the cyan square on your map.</p>
@@ -109,6 +110,25 @@ export function createShop(game: ReturnType<typeof createCourierShift>, changed:
       const help = document.createElement('small');
       help.textContent = 'Matching the current round triples staff output. Staff leave the final parcel for you.';
       list.append(help);
+      const roster = document.createElement('details');
+      const heading = document.createElement('summary');
+      heading.textContent = 'Crew training · ' + state.wages + ' cr paid in wages';
+      roster.append(heading);
+      const names = ['Ari','Noor','Sam','Lea','Jin'];
+      for (let i = 0; i < state.employees; i++) {
+        const promote = document.createElement('button');
+        const rank = state.staff[i];
+        const cost = (rank + 1) * 250;
+        promote.textContent = names[i] + ' · ×' + (rank+1) + ' output · ' + (rank === 3 ? 'Expert' : 'Train for ' + cost + ' cr');
+        promote.disabled = rank === 3 || cost > state.cash;
+        promote.onclick = () => {
+          if (game.promote(i)) changed();
+          draw();
+          dialog.querySelectorAll('details')[1].open = true;
+        };
+        roster.append(promote);
+      }
+      list.append(roster);
     }
     offer('warehouse', sorting[state.level + 1] + ' · faster staff runs');
   }

@@ -38,3 +38,21 @@ it('charges for training once per rank and carries bonuses through a reload', ()
   expect(game.train(9)).toBe(false);
   expect(createCourierShift(deliveryDoor, game.serialize()).snapshot()).toMatchObject({cash:450,pickupRadius:8});
 });
+
+it('limits offline runs and protects the sealed island delivery', () => {
+  const game = createCourierShift(deliveryDoor, { ...van, employees: 1, delivered: 5100, savedAt: 1000 });
+  expect(game.offline(7201000)).toBe(200);
+  expect(game.snapshot()).toMatchObject({ auto:200, wages:200, cash:1500 });
+  expect(game.offline(7201000)).toBe(0);
+  const final = createCourierShift(deliveryDoor, { ...van, employees: 5, delivered: 9997, savedAt: 1000 });
+  expect(final.offline(60000)).toBe(2);
+  expect(final.snapshot().stock).toBe(1);
+});
+
+it('offers separate keep-fleet and prestige choices only after completion', () => {
+  expect(createCourierShift(deliveryDoor, van).nextCampaign(true)).toBeNull();
+  const game = createCourierShift(deliveryDoor, { ...van, delivered: 10000 });
+  const rest = createCourierShift(deliveryDoor, game.nextCampaign(false));
+  expect(rest.snapshot()).toMatchObject({gearIndex:0, prestige:1, stock:10000, laps:1});
+  expect(game.nextCampaign(true)).toMatchObject({gear:5, cash:500, prestige:0});
+});

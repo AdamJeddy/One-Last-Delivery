@@ -36,7 +36,21 @@ function parseSave(raw: string | null): string | null {
     const record: unknown = JSON.parse(raw);
     if (!isRecord(record) || record.version !== ENVELOPE_VERSION) return null;
     const game = record.game;
-    return isRecord(game) && game.version === GAME_VERSION ? raw : null;
+    if (!isRecord(game) || game.version !== GAME_VERSION) return null;
+    const limits = {delivered:10000, gear:6, carrying:10000, employees:5, level:3, cash:1000000};
+    for (const [field, max] of Object.entries(limits)) {
+      const value = game[field];
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > max) return null;
+    }
+    if (!Number.isFinite(game.x) || !Number.isFinite(game.z)) return null;
+    let booked = Number(game.delivered) + Number(game.carrying);
+    for (const load of [game.parked, game.loose]) {
+      if (load == null) continue;
+      if (!isRecord(load) || !Number.isFinite(load.x) || !Number.isFinite(load.z)
+          || !Number.isInteger(load.count) || Number(load.count) < 0) return null;
+      booked += Number(load.count);
+    }
+    return booked <= 10000 ? raw : null;
   } catch {
     return null;
   }

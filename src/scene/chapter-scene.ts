@@ -84,6 +84,8 @@ interface ParcelSceneView {
   company?: string;
   theme?: number;
   employees?: number;
+  workProgress?: number;
+  workPath?: {x:number;z:number}[];
   level?: number;
 }
 
@@ -628,7 +630,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
       if (life) life(elapsedSeconds);
       if (equipment) equipment(parcelView.gear ?? 0, parcelView.count ?? 0, parcelView.speed ?? 0, elapsedSeconds, parcelView.handling);
       if (livery) livery(parcelView.company ?? 'Quay Post', parcelView.theme ?? 0);
-      if (fleet) fleet(elapsedSeconds, parcelView.gear ?? 0, parcelView.employees ?? 0, parcelView.parked);
+      if (fleet) fleet(elapsedSeconds, parcelView.gear ?? 0, parcelView.employees ?? 0, parcelView.parked, parcelView.workPath, parcelView.workProgress);
       if (warehouse) warehouse(elapsedSeconds, parcelView.level ?? 0, parcelView.stock);
     }
     renderer.render(scene, camera);
