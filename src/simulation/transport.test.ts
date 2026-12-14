@@ -100,3 +100,39 @@ it('keeps the courier and dropped parcels outside a parked van', () => {
   game.drop(-Math.PI/2);
   expect(game.snapshot().loose!.x).toBeGreaterThan(van.x+1);
 });
+
+it('can hand-load a parked van without creating extra stock or bypassing its doors', () => {
+  const game = createCourierShift(deliveryDoor, {...van, x:8, z:7});
+  game.park(0,true);
+  expect(game.snapshot()).toMatchObject({parked:{doors:true}, manualPickup:true});
+  game.interact();
+  game.transfer(true);
+  expect(game.snapshot()).toMatchObject({carrying:3,parked:{count:1},stock:9993});
+  game.toggleDoors();
+  game.transfer();
+  expect(game.snapshot().carrying).toBe(3);
+  const restored = createCourierShift(deliveryDoor, game.serialize());
+  expect(restored.snapshot().parked?.doors).toBe(false);
+  restored.toggleDoors();
+  restored.transfer();
+  restored.park(0);
+  expect(restored.snapshot()).toMatchObject({carrying:4,stock:9993,parked:null});
+});
+
+it('stops the nose before the seawall, reverses out and returns a stuck load intact', () => {
+  const game = createCourierShift(deliveryDoor, {...van, carrying:6});
+  for(let i=0;i<6;i++) game.move(0,1,.1,false,Math.PI);
+  expect(game.snapshot().blocked).toBe(true);
+  expect(game.snapshot().z).toBeLessThan(9.4);
+  game.move(0,-1,.1,false,Math.PI);
+  expect(game.snapshot().blocked).toBe(false);
+  expect(game.resetRide()).toBe(true);
+  expect(game.snapshot()).toMatchObject({carrying:6,x:9.5,z:7.5,stock:9991});
+});
+
+it('lets the driver top up a trolley one parcel at a time while parked', () => {
+  const game = createCourierShift(deliveryDoor,{...van,gear:2,x:7});
+  game.park(0);
+  for(let i=0;i<12;i++) { game.interact(true); game.transfer(true); }
+  expect(game.snapshot()).toMatchObject({carrying:0,parked:{count:10},stock:9987});
+});
