@@ -443,6 +443,7 @@ interface Walker {
 }
 
 interface TrafficCar extends CarModel {
+  elapsed: number;
   readonly path: LoopPath;
   readonly speed: number;
   readonly offset: number;
@@ -515,7 +516,7 @@ function buildTraffic(factory: PrimitiveFactory, parent: THREE.Group): TrafficCa
     traffic.push({
       ...model,
       path: WATERFRONT_LOOP,
-      speed: 4.6,
+      speed: 4.6, elapsed: 0,
       offset: (index * WATERFRONT_LOOP.length) / moving.length,
       phase: index * 1.7,
     });
@@ -930,10 +931,24 @@ export function buildLife(
     ahead: { x: 0, z: 0 },
   };
 
+  let lastTrafficTime = 0;
   return (timeSeconds: number, vehicle?:Point2, camera?:THREE.Vector3): void => {
     const time = Number.isFinite(timeSeconds) ? timeSeconds : 0;
     for (const walker of walkers) updateWalker(walker, time, scratch);
-    for (const car of traffic) updateTrafficCar(car, time, scratch);
+    const dt = THREE.MathUtils.clamp(time - lastTrafficTime, 0, .15);
+    lastTrafficTime = time;
+    for (const car of traffic) {
+      let pace = 1;
+      if (vehicle) {
+        const dx = vehicle.x - car.root.position.x, dz = vehicle.z - car.root.position.z;
+        const sx = Math.sin(car.root.rotation.y), sz = Math.cos(car.root.rotation.y);
+        const ahead = sx*dx + sz*dz;
+        if (ahead > 0 && Math.abs(sz*dx - sx*dz) < 1.9)
+          pace = THREE.MathUtils.smoothstep(ahead, 4.8, 9);
+      }
+      car.elapsed += dt * pace;
+      updateTrafficCar(car, car.elapsed, scratch);
+    }
     for (const car of cars) {
       let opacity = 1;
       if (vehicle && camera) {
