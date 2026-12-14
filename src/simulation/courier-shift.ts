@@ -121,11 +121,21 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
   let timer = integer(data.timer, 86_400_000);
   let elapsed = integer(data.elapsed, 86_400_000);
   let speed = 0;
+  let forklift: { progress:number; raised:boolean } | null = null;
   let sorted = data.sorted === true;
   let sortedLoads = integer(data.sortedLoads, TOTAL);
   const atWarehouse = () => x >= 12.3 && x <= 16.1 && z >= -15.5 && z <= -5;
   let { x, z } = typeof data.x === 'number' && typeof data.z === 'number' && canStand(data.x, data.z)
     ? { x: data.x, z: data.z } : START;
+
+  function clearOfVehicle(px:number,pz:number) {
+    if (!parked) return true;
+    const dx = px - parked.x, dz = pz - parked.z;
+    const lateral = dx * Math.cos(parked.yaw) + dz * Math.sin(parked.yaw);
+    const forward = dx * Math.sin(parked.yaw) - dz * Math.cos(parked.yaw);
+    return Math.abs(lateral) > (parked.gear >= 5 ? 1.12 : .52) ||
+      Math.abs(forward) > (parked.gear === 6 ? 2.84 : parked.gear === 5 ? 2.45 : 1.1);
+  }
 
   function target() {
     if (loose) return loose;
@@ -260,6 +270,21 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
       dispatch(Math.min(3600000, now - previous));
       return auto - before;
     },
+    toggleForklift() {
+      if (forklift) { forklift = null; return; }
+      if (atWarehouse() && level >= 2 && gear >= 2 && !reserved() && !parked && delivered < TOTAL - 1)
+        forklift = { progress:0, raised:false };
+    },
+    liftPallet() {
+      if (!forklift) return;
+      if (forklift.progress === 0) forklift.raised = true;
+      if (forklift.progress !== 1 || !forklift.raised) return;
+      if (!sorted) sortedLoads++;
+      sorted = true;
+      carrying = capacity();
+      timer = 0;
+      forklift = null;
+    },
     toggleLoading() {
       if (level === 3 && atShop()) autoLoad = !autoLoad;
     },
@@ -296,7 +321,7 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
       split = Math.floor(carrying / 2);
     },
     park(yaw: number) {
-      if (gear < 2 || loose || !Number.isFinite(yaw)) return;
+      if (forklift || gear < 2 || loose || !Number.isFinite(yaw)) return;
       if (parked) {
         if (!beside()) return;
         x = parked.x; z = parked.z;
@@ -329,6 +354,11 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
     },
     move(east: number, south: number, seconds: number, sprint = false) {
       const dt = Math.min(.1, Math.max(0, seconds));
+      if (forklift) {
+        if (forklift.raised) forklift.progress = Math.max(0,Math.min(1,forklift.progress - south * dt * .48));
+        speed = 0;
+        return;
+      }
       const magnitude = Math.hypot(east, south);
       const startX = x, startZ = z;
       const maximum = EQUIPMENT[parked ? 0 : gear].speed * (1 + boost * .12 + perks.speed) * (sprint && (parked || gear < 2) ? 1.55 : 1);
@@ -336,16 +366,16 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
       const steps = Math.max(1, Math.ceil(speed * dt / .3));
       const scale = dt * maximum / Math.max(1, magnitude) / steps;
       for (let i = 0; i < steps; i++) {
-        if (canStand(x + east * scale, z)) x += east * scale;
-        if (canStand(x, z + south * scale)) z += south * scale;
+        if (canStand(x + east * scale, z) && clearOfVehicle(x + east * scale,z)) x += east * scale;
+        if (canStand(x, z + south * scale) && clearOfVehicle(x,z + south * scale)) z += south * scale;
       }
       speed = dt ? Math.hypot(x - startX, z - startZ) / dt : 0;
     },
     tick(ms: number) {
       if (delivered >= TOTAL || !Number.isFinite(ms) || ms <= 0) return;
       if (reserved()) timer += ms;
-      dispatch(ms);
-      if (autoLoad && level === 3 && gear >= 2 && !parked && !loose && !carrying &&
+      if (!forklift) dispatch(ms);
+      if (!forklift && autoLoad && level === 3 && gear >= 2 && !parked && !loose && !carrying &&
           delivered < TOTAL - 1 && Math.hypot(x-14,z+5) < 2.4) {
         sorted = true;
         sortedLoads++;
@@ -363,7 +393,7 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
       if (yaw !== undefined) {
         for (let d = .2; d <= Math.min(6, range) + .001; d += .2) {
           const px = x + Math.sin(yaw) * d, pz = z - Math.cos(yaw) * d;
-          if (!canStand(px, pz)) break;
+          if (!canStand(px, pz) || !clearOfVehicle(px,pz)) break;
           loose = { x: px, z: pz, count: carrying };
         }
       }
@@ -381,7 +411,7 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
       const nextGear = EQUIPMENT[gear + 1];
       const next = nextGear && (strength || perks.capacity) ? { ...nextGear, capacity: maxLoad(gear + 1) } : nextGear;
       return {
-        daily, autoLoad, prestige, laps, staff, wages, staffProgress: elapsed / staffPeriod(), workStop:primaryStop(),
+        forklift, daily, autoLoad, prestige, laps, staff, wages, staffProgress: elapsed / staffPeriod(), workStop:primaryStop(),
         company, theme, ranks, parked, split, beside: beside(), activeGear: parked ? 0 : gear,
         reach, strength, handling, streak, reputation: rep[districtIndex()], pickupRadius: pickupRadius(), maxLoad: maxLoad(),
         x, z, delivered, carrying, complete, nearby: !complete && inReach(),

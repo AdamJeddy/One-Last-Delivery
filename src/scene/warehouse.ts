@@ -70,6 +70,7 @@ export type WarehouseUpdate = (
   timeSeconds: number,
   level: number,
   stockFraction: number,
+  manual?: {progress:number; raised:boolean},
 ) => void;
 
 type PartOptions = NonNullable<Parameters<PrimitiveFactory['box']>[4]>;
@@ -441,6 +442,11 @@ interface WarehouseDynamic {
 function buildGroundWorks(ctx: WarehouseContext): void {
   const ground = new THREE.Group();
   ground.name = 'warehouse:ground';
+  addGroundSlab(ctx, ground, 25.6, -6.2, 7, 1.6, COLOR.concreteDark, .022, .12);
+  addGroundSlab(ctx, ground, 19.5, -11.5, 19, 9, COLOR.concrete, .018, .15);
+  for (const x of [12,16,20,24,28]) {
+    addGroundSlab(ctx, ground, x, -11.5, .032, 9, COLOR.concreteDark, .021, .04);
+  }
   ctx.root.add(ground);
 
   // Front apron. The deep part is safely west of the freight avenue junction;
@@ -1743,7 +1749,7 @@ export function buildWarehouse(scene: THREE.Scene, factory: PrimitiveFactory): W
     }
   };
 
-  const update: WarehouseUpdate = (timeSeconds, level, stockFraction) => {
+  const update: WarehouseUpdate = (timeSeconds, level, stockFraction, manual) => {
     const seconds = Number.isFinite(timeSeconds) ? timeSeconds : 0;
     const rawLevel = Number.isFinite(level) ? Math.floor(level) : 0;
     const tier = Math.max(HALL_LEVELS[0], Math.min(HALL_LEVELS[3], rawLevel));
@@ -1803,7 +1809,7 @@ export function buildWarehouse(scene: THREE.Scene, factory: PrimitiveFactory): W
       const forklift = motionState.forklift;
       if (forklift !== null) {
         const phase = ((seconds / FORKLIFT.cycle) % 1 + 1) % 1;
-        const swing = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
+        const swing = manual?.progress ?? (0.5 - 0.5 * Math.cos(phase * Math.PI * 2));
         const x = FORKLIFT.parkX + (FORKLIFT.dockX - FORKLIFT.parkX) * swing;
         forklift.body.position.set(x, terrainHeight(x, FORKLIFT.z), FORKLIFT.z);
         forklift.body.rotation.z = Math.atan2(
@@ -1811,7 +1817,7 @@ export function buildWarehouse(scene: THREE.Scene, factory: PrimitiveFactory): W
           1,
         );
         const edge = 1 - Math.abs(swing * 2 - 1);
-        forklift.forks.position.y = FORKLIFT.lift * clamp01((edge - 0.15) / 0.5);
+        forklift.forks.position.y = FORKLIFT.lift * (manual ? Number(manual.raised) : clamp01((edge - 0.15) / 0.5));
       }
       for (const pusher of motionState.pushers) {
         const push = Math.max(0, Math.sin(seconds * 1.75 + pusher.phase));

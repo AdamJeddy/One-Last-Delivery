@@ -77,3 +77,26 @@ it('loads and scans once at the automated bay and awards the daily run once', ()
   replay.interact();
   expect(replay.snapshot().cash).toBe(credits - 60);
 });
+
+it('requires lifting and reaching the dispatch hood before loading a sorted vehicle', () => {
+  const game = createCourierShift(deliveryDoor, { ...van, level:2, x:14,z:-6 });
+  game.toggleForklift();
+  game.move(0,-1,.1);
+  expect(game.snapshot().forklift?.progress).toBe(0);
+  game.liftPallet();
+  game.liftPallet();
+  expect(game.snapshot().carrying).toBe(0);
+  for(let i=0;i<22;i++) game.move(0,-1,.1);
+  game.liftPallet();
+  expect(game.snapshot()).toMatchObject({carrying:21,stock:9976,sorted:true,forklift:null});
+});
+
+it('keeps the courier and dropped parcels outside a parked van', () => {
+  const game = createCourierShift(deliveryDoor, { ...van, carrying: 3 });
+  game.park(0);
+  game.transfer();
+  for (let step=0; step<12; step++) game.move(-1,0,.1);
+  expect(game.snapshot().x).toBeGreaterThan(van.x+1);
+  game.drop(-Math.PI/2);
+  expect(game.snapshot().loose!.x).toBeGreaterThan(van.x+1);
+});

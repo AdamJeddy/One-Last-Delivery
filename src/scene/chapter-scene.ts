@@ -82,6 +82,7 @@ interface ParcelSceneView {
   count?: number;
   gear?: number;
   parked?: FleetParked;
+  forklift?: {progress:number; raised:boolean};
   company?: string;
   theme?: number;
   employees?: number;
@@ -609,6 +610,13 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
         eye.z - Math.cos(eye.yaw) * horizontal,
       );
       camera.lookAt(eyeTarget);
+      if (parcelView?.forklift) {
+        camera.position.set(25.9, 2.65, -4.65);
+        camera.lookAt(25.9, 1.05, -8.4);
+      }
+      for (const item of camera.children) {
+        if (item !== carriedBox) item.visible = !parcelView?.forklift;
+      }
     }
     if (carriedBox) {
       const flight = parcelView?.flight;
@@ -634,7 +642,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
       if (equipment) equipment(parcelView.gear ?? 0, parcelView.count ?? 0, parcelView.speed ?? 0, elapsedSeconds, parcelView.handling);
       if (livery) livery(parcelView.company ?? 'Quay Post', parcelView.theme ?? 0);
       if (fleet) fleet(elapsedSeconds, parcelView.gear ?? 0, parcelView.employees ?? 0, parcelView.parked, parcelView.workPath, parcelView.workProgress);
-      if (warehouse) warehouse(elapsedSeconds, parcelView.level ?? 0, parcelView.stock);
+      if (warehouse) warehouse(elapsedSeconds, parcelView.level ?? 0, parcelView.stock, parcelView.forklift);
     }
     renderer.render(scene, camera);
     for (const { id, node, point } of districtLabels) {

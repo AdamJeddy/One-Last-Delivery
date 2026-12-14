@@ -90,6 +90,7 @@ const CONTROLS: readonly (readonly [string, string])[] = [
   ['F', 'Hold to stack or hand over'],
   ['B', 'Load two stops'],
   ['V', 'Park or mount'],
+  ['L', 'Forklift at sorter bay'],
   ['X', 'Unload or stow'],
   ['G', 'Set down'],
   ['Shift', 'Sprint'],

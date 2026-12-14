@@ -40,6 +40,7 @@ mount.innerHTML = `
     <button id="sort" hidden>Sort load</button>
     <button id="toss"  hidden>Throw</button>
     <button id="courier-single"  type="button" hidden></button>
+    <button id="lift" hidden>Forklift</button>
     <button id="round" hidden>Two stops</button>
     <button id="park" hidden>Park</button>
     <button id="transfer" hidden>Unload</button>
@@ -82,6 +83,8 @@ const destination = mount.querySelector<HTMLElement>('#courier-destination')!;
 const load = mount.querySelector<HTMLElement>('#courier-load')!;
 const interact = mount.querySelector<HTMLButtonElement>('#courier-interact')!;
 const single = mount.querySelector<HTMLButtonElement>('#courier-single')!;
+const lift = mount.querySelector<HTMLButtonElement>('#lift')!;
+lift.onclick = () => { stopMotion(); game.toggleForklift(); render(0); };
 const park = mount.querySelector<HTMLButtonElement>('#park')!;
 const transfer = mount.querySelector<HTMLButtonElement>('#transfer')!;
 const round = mount.querySelector<HTMLButtonElement>('#round')!;
@@ -204,6 +207,16 @@ let receiptUntil = 0;
 function takeAction(one = false, throwing = false) {
   if (flight) return;
   const before = game.snapshot();
+  if (before.forklift) {
+    game.liftPallet();
+    if (!game.snapshot().forklift) {
+      audio.cue('pickup');
+      stopMotion();
+      save();
+    }
+    render(0);
+    return;
+  }
   let missed = false;
   if (throwing) {
     const angle = Math.atan2(before.target.x - before.x, before.z - before.target.z);
@@ -274,6 +287,11 @@ document.addEventListener('keydown', (event) => {
   if (/^(ShiftLeft|ShiftRight|Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(event.code)) {
     event.preventDefault();
     keys.add(event.code);
+  }
+  if (!event.repeat && event.code === 'KeyL' && !lift.hidden) lift.click();
+  if (game.snapshot().forklift) {
+    if (!event.repeat && event.code === 'KeyE') takeAction();
+    return;
   }
   if (!event.repeat && event.code === 'Space') {
     event.preventDefault();
@@ -469,7 +487,7 @@ function render(delta: number): void {
     hint = performance.now() < receiptUntil ? receipt : state.nearby ? (touch.matches ? 'Tap Recover' : 'Press E') + ' to collect your load' : 'Return to your load · ' + state.stop.name;
     single.hidden = sort.hidden = true;
   }
-  tip.classList.toggle('recovering', !!state.loose);
+  tip.classList.toggle('recovering', !!state.loose || !!state.forklift);
   tip.hidden = !hint || !started;
   text(tip, hint);
   interact.hidden = !!flight || !(state.nearby || state.canTopUp) || !started;
@@ -477,6 +495,19 @@ function render(delta: number): void {
   upgrade.hidden = !state.atShop || !started;
   text(upgrade, touch.matches ? 'Depot shop' : 'Depot shop [Q]');
 
+  lift.hidden = !started || !state.atWarehouse || state.level < 2 || state.gearIndex < 2 || !!parked || !!state.carrying || !!state.loose || state.delivered >= PARCEL_TOTAL - 1;
+  text(lift, (state.forklift ? 'Leave' : 'Forklift') + (touch.matches ? '' : ' [L]'));
+  map.canvas.hidden = !!state.forklift;
+  if (state.forklift) {
+    const {raised,progress} = state.forklift;
+    bearing.hidden = single.hidden = park.hidden = upgrade.hidden = sort.hidden = true;
+    text(destination, 'Dispatch bay · ' + Math.round(progress * 100) + '%');
+    text(load, state.gear.name + ' · ' + state.capacity + ' parcels');
+    tip.hidden = false;
+    text(tip, !raised ? 'Lift the pallet' : progress < 1 ? (touch.matches ? 'Hold ↑ to drive to the loading dock' : 'Hold W to drive to the loading dock') : 'Lower the pallet to load your vehicle');
+    interact.hidden = raised && progress < 1;
+    text(interact, (raised ? 'Load' : 'Lift') + (touch.matches ? '' : ' [E]'));
+  }
   const vehicle = state.activeGear >= 3 ? 'bike' as const : 'handcart' as const;
   const routeId = state.carrying && distance > 3 ? state.stop.id : '';
   if (routeId !== guideId) {
@@ -516,7 +547,7 @@ function render(delta: number): void {
   scene.update(mapView, delta, {
     handling: state.handling, loose: flight ? null : state.loose, kind: state.kind, address: state.stop.name,
     flight,
-    company: state.company, theme: state.theme, parked: parked ?? undefined, gear: state.activeGear, count: state.carrying, speed: state.speed,
+    forklift: state.forklift ?? undefined, company: state.company, theme: state.theme, parked: parked ?? undefined, gear: state.activeGear, count: state.carrying, speed: state.speed,
     workPath: streets.find(s => s.stop.id === state.workStop.id)?.out, workProgress: state.staffProgress,
     employees: state.employees, level: state.level,
     fov: settings.fov, delivered: state.delivered, walking: state.activeGear === 0, stock: state.stock / PARCEL_TOTAL,
@@ -575,7 +606,9 @@ function frame(now: number): void {
       const pad = controller(s);
       const forward = (Number(keys.has('KeyW') || keys.has('Run')) - Number(keys.has('KeyS'))) || pad?.forward || 0;
       const right = (Number(keys.has('KeyD')) - Number(keys.has('KeyA'))) || pad?.right || 0;
-      if (game.snapshot().activeGear >= 3) {
+      if (game.snapshot().forklift) {
+        game.move(0,-forward,s);
+      } else if (game.snapshot().activeGear >= 3) {
         east = south = 0;
         const ride = game.snapshot().activeGear;
         const brake = pad?.modifier || keys.has('ShiftLeft') || keys.has('ShiftRight');
