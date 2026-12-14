@@ -20,6 +20,7 @@
  */
 
 import * as THREE from 'three';
+import { buildDaylight } from './daylight';
 import { buildLooseParcel } from './loose-parcel';
 import { batchScenery } from './static-batches';
 import { buildExpansion } from './expansion';
@@ -353,6 +354,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     useLegacyHillRoad: false,
     anisotropy: stage.anisotropy,
   });
+  const depotStart = scene.children.length;
   const depot = buildDepot({
     scene,
     world,
@@ -361,6 +363,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     anisotropy: stage.anisotropy,
     signKicker: parcelStops ? 'Town delivery depot' : 'Parcels · the first lift',
   });
+  const depotBuilding = scene.children[depotStart];
   const townStart = scene.children.length;
   const town = buildChapterTown({
     scene,
@@ -372,8 +375,9 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
   // equipment must never leave a frozen silhouette in the shadow map.
   if (firstPerson) {
     buildExpansion(scene, factory);
-    batchScenery(scene, scene.children.slice(townStart), bag);
+    batchScenery(scene, [depotBuilding, ...scene.children.slice(townStart)], bag);
   }
+  const daylight = firstPerson && buildDaylight(scene);
   const staticRoots = new Set(scene.children.filter(child => child !== camera));
   const markers: ChapterMarkerLayer = buildChapterMarkers(
     scene,
@@ -403,6 +407,11 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     }
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
+  }
+  if (firstPerson) {
+    const furniture = scene.getObjectByName('life-street-furniture');
+    const apron = scene.getObjectByName('warehouse:ground');
+    batchScenery(scene, [furniture, apron].filter((item): item is THREE.Object3D => !!item), bag);
   }
   const vehicle = firstPerson ? null : buildChapterVehicle(scene, bag, factory);
   const route: RouteRenderer = createRouteRenderer({
@@ -601,6 +610,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
       }
     }
     if (firstPerson && parcelView) {
+      if (daylight) daylight(elapsedSeconds);
       const placed = parcelView.loose;
       if (looseParcel) looseParcel(placed?.x ?? 0, placed?.z ?? 0, placed?.count ?? 0, parcelView.kind ?? '', parcelView.address ?? '');
       if (life) life(elapsedSeconds);
