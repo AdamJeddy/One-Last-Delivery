@@ -155,6 +155,7 @@ function applyDisplay() {
 }
 detail.onchange = readable.onchange = applyDisplay;
 applyDisplay();
+const music = pausePanel.querySelector<HTMLInputElement>('#music')!;
 installSaveTools(pausePanel, SAVE_KEY, () => { restarting = true; });
 new MutationObserver(() => { if (pausePanel.open) { document.exitPointerLock?.(); save(); } }).observe(pausePanel, {attributes:true, attributeFilter:['open']});
 mount.querySelector('#again')!.addEventListener('click', () => {
@@ -236,7 +237,9 @@ function takeAction(one = false, throwing = false) {
     returnStreet = streets.find(s => s.stop.id === before.stop.id);
     audio.cue(game.snapshot().complete ? 'finish' : 'delivery');
     receipt = '✓ ' + delivered + ' delivered · +' + (game.snapshot().cash - before.cash) + ' cr' + (after.streak >= 2 ? ' · ' + after.streak + ' in a row' : '');
-    receiptUntil = performance.now() + 1600;
+    if (before.daily < 12 && after.daily === 12) receipt += ' · Daily run complete';
+    else if (before.workStop.id !== after.workStop.id) receipt += ' · Next ' + after.workStop.name;
+    receiptUntil = performance.now() + 1900;
   }
   save();
   render(0);
@@ -489,7 +492,7 @@ function render(delta: number): void {
         legs: [leg] }];
     }
   }
-  if (started) audio.update(state.speed, state.activeGear, settings.volume);
+  if (started) audio.update(state.speed, state.activeGear, settings.volume, music.checked);
   const mapView: ChapterMapSnapshot = {
     stage: state.complete ? 'complete' : 'market',
     orders: state.carrying && !('x' in state.stop) ? [{

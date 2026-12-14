@@ -18,7 +18,7 @@ export interface CourierAudio {
   /** Create and resume the audio context. Call once from a click/key gesture. */
   start(): void;
   /** Feed the current movement speed (m/s), equipment index and master volume (0–1). */
-  update(speed: number, gear: number, volume: number): void;
+  update(speed: number, gear: number, volume: number, music?: boolean): void;
   /** Play a one-shot gameplay cue. */
   cue(kind: CueKind): void;
 }
@@ -155,7 +155,11 @@ export function createCourierAudio(): CourierAudio {
     scheduleCritters();
   }
 
-  function update(speed: number, gear: number, volume: number): void {
+  let nextBeat = 0;
+  let beat = 0;
+  const chords = [[48,55,59,64],[45,52,55,60],[41,48,52,57],[43,50,55,59]];
+  const melody = [72,76,79,83,81,76,72,69,69,72,76,81,79,74,71,67];
+  function update(speed: number, gear: number, volume: number, music = false): void {
     if (Number.isFinite(volume)) currentVolume = clamp(volume, 0, 1);
     setMasterVolume();
 
@@ -167,6 +171,14 @@ export function createCourierAudio(): CourierAudio {
       ? clamp(Math.round(gear), 0, MAX_GEAR)
       : 0;
     const now = audio.currentTime;
+    if (music && now >= nextBeat && volume > 0) {
+      nextBeat = now + .32;
+      const chord = chords[Math.floor(beat / 8) % chords.length];
+      const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+      if (beat % 8 === 0) for (const n of chord) oscillatorNote(hz(n), now, 2.4, .018, 'sine', -.15, .13);
+      if (beat % 2 === 0) oscillatorNote(hz(melody[(beat / 2) % melody.length]), now, .59, .021, 'triangle', .17, .024);
+      beat++;
+    }
     updateEngine(safeSpeed, safeGear, now);
     updateFootsteps(safeSpeed, safeGear, now);
   }

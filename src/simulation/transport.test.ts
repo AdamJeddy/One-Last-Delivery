@@ -64,3 +64,16 @@ it('finishes pre-expansion freight before joining the new rounds', () => {
   game.interact();
   expect(game.snapshot()).toMatchObject({ delivered:6507, stop:{id:'arcade'}, reputation:0 });
 });
+
+it('loads and scans once at the automated bay and awards the daily run once', () => {
+  const game = createCourierShift(deliveryDoor, { ...van, level:3, x:14, z:-5, autoLoad:true });
+  game.tick(16); game.tick(16);
+  expect(game.snapshot()).toMatchObject({carrying:21, sorted:true, sortedLoads:1});
+  const atDoor = createCourierShift(deliveryDoor, { ...game.serialize(), ...deliveryDoor('fish-market') });
+  atDoor.interact();
+  expect(atDoor.snapshot().daily).toBe(12);
+  const credits = atDoor.snapshot().cash;
+  const replay = createCourierShift(deliveryDoor, { ...game.serialize(), daily:12, ...deliveryDoor('fish-market') });
+  replay.interact();
+  expect(replay.snapshot().cash).toBe(credits - 60);
+});

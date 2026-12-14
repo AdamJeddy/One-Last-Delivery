@@ -14,6 +14,7 @@ export function createShop(game: ReturnType<typeof createCourierShift>, changed:
       <form method="dialog"><button>Close</button></form>
       <h2>Depot supplies</h2>
       <p>${state.cash} cr available · ${state.gear.name}</p>
+      <p>Daily run · ${state.daily}/12 personal parcels · ${state.daily === 12 ? '60 cr earned' : '+60 cr'}</p>
       <div class="stocklist"></div>
       <details><summary>Company and milestones</summary>
       <label>Fleet name <input maxlength="18" id="fleet-name"></label>
@@ -130,7 +131,13 @@ export function createShop(game: ReturnType<typeof createCourierShift>, changed:
       }
       list.append(roster);
     }
-    offer('warehouse', sorting[state.level + 1] + ' · faster staff runs');
+    offer('warehouse', sorting[state.level + 1] + (state.level === 1 ? ' · scans every load' : state.level === 2 ? ' · auto-loading bay' : ' · faster staff runs'));
+    if (state.level === 3) {
+      const button = document.createElement('button');
+      button.textContent = (state.autoLoad ? 'Disable' : 'Enable') + ' auto-loading at the cyan bay';
+      button.onclick = () => { game.toggleLoading(); changed(); draw(); };
+      list.append(button);
+    }
   }
   return {
     get open() { return dialog.open; },

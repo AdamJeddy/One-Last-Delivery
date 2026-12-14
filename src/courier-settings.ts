@@ -185,6 +185,7 @@ function dialogMarkup(): string {
     <h3 class="courier-settings__section-title" id="${DIALOG_ID}-preferences-title">Settings</h3>
         ${fieldsMarkup()}
         <label>Rendering <select id="detail"><option value="0.75">Performance</option><option value="1.25" selected>Balanced</option><option value="2">High</option></select></label>
+        <label><input type="checkbox" id="music"> Harbour radio</label>
         <label><input type="checkbox" id="readable"> Large prompts</label>
         <p>Controller · left stick moves, right stick looks. A interacts, B parks, X transfers cargo and Y sets it down. Hold LB to sprint or brake.</p>
   </section>
