@@ -119,3 +119,47 @@
   text-align: center;
   pointer-events: none;
 }
+
+#radar {
+  position: absolute;
+  top: 72px;
+  right: 14px;
+  width: clamp(78px, 10vw, 132px);
+  border: 2px solid #f4c36e;
+  border-radius: 50%;
+  background: #11242ccb;
+  pointer-events: none;
+}
+.courier-header strong { margin-left: auto; }
+#app[data-chapter='courier'] #pause { pointer-events: auto; min-height: 36px; padding: 4px 12px; }
+.depot-shop, .ending {
+  width: min(440px, 94vw);
+  max-height: 86dvh;
+  overflow: auto;
+  background: #14242d;
+  color: #fff4d7;
+  padding: 20px;
+  border: 1px solid #576c6c;
+  border-top: 4px solid #efbf60;
+}
+.depot-shop form { float: right; }
+.depot-shop::backdrop { background: #14242da8; }
+.depot-shop button {
+  background: #24414d;
+  color: #ffdb89;
+  padding: 10px;
+  text-align: left;
+  border: 1px solid #536571;
+}
+.depot-shop button:enabled:hover { background: #40606c; }
+.depot-shop button:disabled { color: #adc2c9; }
+.stocklist { display: grid; gap: 7px; margin-block: 15px; }
+.ending { position: absolute; inset: 0; margin: auto; height: fit-content; }
+.ending p { margin-block: 12px; }
+@media (max-width: 600px) {
+  .courier-header h1 { display: none; }
+  .courier-header strong { margin: 0 auto 0 0; }
+  #radar { top: 116px; }
+  .courier-actions { gap: 3px; }
+  #app[data-chapter='courier'] .courier-actions button { padding: 5px; font-size: 13px; }
+}

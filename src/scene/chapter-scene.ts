@@ -20,6 +20,11 @@
  */
 
 import * as THREE from 'three';
+import { buildExpansion } from './expansion';
+import { buildLife } from './life';
+import { buildEquipment } from './equipment';
+import { buildFleet } from './fleet';
+import { buildWarehouse } from './warehouse';
 import { PARCEL_STOPS } from '../simulation/parcel-shift';
 import type { GameSnapshot, RouteView, Vec3, VehicleKind } from '../shared/contract';
 import type { ChapterLeg, ChapterPreview, ChapterSnapshot } from '../shared/first-lift';
@@ -59,6 +64,13 @@ interface ParcelSceneView {
   eye?: { readonly x: number; readonly z: number; readonly yaw: number; readonly pitch: number };
   carrying?: boolean;
   delivered?: number;
+  fov?: number;
+  flight?: number;
+  speed?: number;
+  count?: number;
+  gear?: number;
+  employees?: number;
+  level?: number;
 }
 
 export interface ChapterScene {
@@ -356,6 +368,11 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
   }) : undefined;
   const parcelPile = parcelStops ? buildParcelPile(scene, factory) : [];
   const lift = parcelStops ? null : buildChapterLift(scene, bag, factory, stage.anisotropy);
+  if (firstPerson) buildExpansion(scene, factory);
+  const life = firstPerson && buildLife(scene, factory);
+  const equipment = firstPerson && buildEquipment(camera, factory);
+  const fleet = firstPerson && buildFleet(scene, factory);
+  const warehouse = firstPerson && buildWarehouse(scene, factory);
   const vehicle = firstPerson ? null : buildChapterVehicle(scene, bag, factory);
   const route: RouteRenderer = createRouteRenderer({
     scene,
@@ -521,6 +538,11 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     stage.update(deltaSeconds);
     const eye = parcelView?.eye;
     if (eye) {
+      const fov = parcelView?.fov ?? 68;
+      if (camera.fov !== fov) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+      }
       const groundEye = groundAt(eye.x, eye.z) + 1.7;
       eyeHeight = eyeHeight === null ? groundEye : THREE.MathUtils.damp(eyeHeight, groundEye, 12, deltaSeconds);
       camera.position.set(eye.x, eyeHeight, eye.z);
@@ -532,7 +554,20 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
       );
       camera.lookAt(eyeTarget);
     }
-    if (carriedBox) carriedBox.visible = parcelView?.carrying === true;
+    if (carriedBox) {
+      const t = parcelView?.flight ?? 2;
+      carriedBox.visible = t >= 0 && t < 1;
+      if (carriedBox.visible) {
+        carriedBox.position.set(.25 * (1 - t), -.26 + 4 * t * (1 - t) - t * 1.18, -.66 - 4 * t);
+        carriedBox.rotation.x = t * Math.PI * 2;
+      }
+    }
+    if (firstPerson && parcelView) {
+      if (life) life(elapsedSeconds);
+      if (equipment) equipment(parcelView.gear ?? 0, parcelView.count ?? 0, parcelView.speed ?? 0, elapsedSeconds);
+      if (fleet) fleet(elapsedSeconds, parcelView.gear ?? 0, parcelView.employees ?? 0);
+      if (warehouse) warehouse(elapsedSeconds, parcelView.level ?? 0, parcelView.stock);
+    }
     renderer.render(scene, camera);
     for (const { id, node, point } of districtLabels) {
       const isNext = id !== undefined && snapshot.orders[0]?.stopId === id;

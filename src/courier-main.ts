@@ -3,7 +3,11 @@ import { deliveryDoor } from './scene/chapter-markers';
 import { CHAPTER_ANCHORS } from './shared/first-lift';
 import { createCourierShift } from './simulation/courier-shift';
 import { courierRoute } from './shared/neighbourhood';
-import { PARCEL_STOPS, PARCEL_TOTAL } from './simulation/parcel-shift';
+import { createSettings } from './courier-settings';
+import { createCourierAudio } from './courier-audio';
+import { createShop } from './courier-shop';
+import { TOTAL as PARCEL_TOTAL, ROUNDS } from './simulation/campaign';
+import { PARCEL_STOPS } from './simulation/parcel-shift';
 import { createChapterSaveWriter, readChapterSave } from './persistence/chapter-save';
 import './styles.css';
 import './courier.css';
@@ -19,8 +23,10 @@ mount.innerHTML = `
   <header class="courier-header">
     <h1>One Last Delivery</h1>
     <strong id="courier-score"></strong>
+    <button id="pause" aria-label="Pause game">Ⅱ</button>
   </header>
-  <div class="courier-reticle" aria-hidden="true">+</div>
+  <canvas id="radar" width="260" height="260" aria-label="Local delivery map"></canvas>
+  <div class="courier-reticle"  aria-hidden="true">+</div>
   <div class="courier-target">
     <span id="courier-bearing" aria-hidden="true">↑</span>
     <span id="courier-destination"></span>
@@ -29,7 +35,8 @@ mount.innerHTML = `
   <section class="courier-actions"  aria-label="Parcel controls">
     <p id="courier-load" aria-live="polite"></p>
     <button id="courier-interact" type="button" hidden></button>
-    <button id="courier-single" type="button" hidden></button>
+    <button id="toss" hidden>Throw</button>
+    <button id="courier-single"  type="button" hidden></button>
     <button id="courier-return" type="button" hidden></button>
     <button id="courier-upgrade"  type="button" hidden></button>
   </section>
@@ -39,10 +46,16 @@ mount.innerHTML = `
     <button type="button" data-move="KeyS" aria-label="Move backward">↓</button>
     <button type="button" data-move="KeyD" aria-label="Move right">→</button>
   </div>
+  <section class="ending" hidden>
+    <h2>One last delivery</h2>
+    <p>The island light is on again. You cleared all 10,000 parcels.</p>
+    <p id="ending-stats"></p>
+    <button id="again">Start a new campaign</button>
+  </section>
   <div class="courier-start">
     <section>
       <h2>Clear the parcel pile</h2>
-      <p>Pick up a load at the depot and carry it to the marked door.</p>
+      <p>Walk up to the taped boxes. Follow the arrow to your first delivery. Earn 30 credits to buy a backpack at the depot.</p>
       <p class="courier-desktop-guide"><kbd>WASD</kbd> walk · Mouse look · <kbd>E</kbd> pick up or drop off</p>
       <p class="courier-touch-guide">Hold the arrows to walk. Drag the view to look around.</p>
       <button id="courier-start" type="button">Start walking</button>
@@ -69,10 +82,24 @@ const scene = createChapterScene({
   parcelStops: PARCEL_STOPS,
 });
 
+const audio = createCourierAudio();
+const settings = createSettings();
+mount.querySelector('#pause')!.addEventListener('click', () => settings.open());
+const shop = createShop(game, () => { audio.cue('upgrade'); save(); render(0); });
+const toss = mount.querySelector<HTMLButtonElement>('#toss')!;
+const ending = mount.querySelector<HTMLElement>('.ending')!;
+const stats = mount.querySelector<HTMLElement>('#ending-stats')!;
+const map = mount.querySelector<HTMLCanvasElement>('#radar')!.getContext('2d')!;
+mount.querySelector('#again')!.addEventListener('click', () => {
+  writeSave({});
+  location.reload();
+});
 const atStart = game.snapshot();
 let yaw = Math.atan2(atStart.target.x - atStart.x, atStart.z - atStart.target.z);
 let pitch = -.1;
 let started = false;
+let velocity = 0;
+let tossTime = 0;
 let guideId = '';
 let guides: ChapterMapSnapshot['previews'] = [];
 const keys = new Set<string>();
@@ -84,12 +111,23 @@ function text(node: HTMLElement, value: string): void {
 function save() { writeSave(game.serialize()); }
 let receipt = '';
 let receiptUntil = 0;
-function takeAction(one = false) {
+function takeAction(one = false, throwing = false) {
   const before = game.snapshot();
-  game.interact(one);
+  if (throwing) {
+    const angle = Math.atan2(before.target.x - before.x, before.z - before.target.z);
+    if (Math.cos(yaw - angle) < .94) {
+      receipt = 'Face the striped mat to throw';
+      receiptUntil = performance.now() + 1100;
+      return;
+    }
+    tossTime = performance.now();
+  }
+  game.interact(one, throwing);
   const delivered = game.snapshot().delivered - before.delivered;
+  if (game.snapshot().carrying > before.carrying) audio.cue('pickup');
   if (delivered) {
-    receipt = '✓ ' + delivered + ' delivered · ' + before.stop.name;
+    audio.cue(game.snapshot().complete ? 'finish' : 'delivery');
+    receipt = '✓ ' + delivered + ' delivered · +' + (game.snapshot().cash - before.cash) + ' cr';
     receiptUntil = performance.now() + 1600;
   }
   save();
@@ -100,10 +138,10 @@ function returnLoad() {
   save();
   render(0);
 }
-function takeUpgrade() { game.upgrade(); save(); render(0); }
+function takeUpgrade() { keys.clear(); shop.show(); }
 function look(x: number, y: number) {
-  yaw += x * .003;
-  pitch = Math.min(1.22, Math.max(-1.22, pitch - y * .003));
+  yaw += x * .003 * settings.sensitivity;
+  pitch = Math.min(1.22, Math.max(-1.22, pitch - y * .003 * settings.sensitivity));
 }
 
 function lockView() {
@@ -115,14 +153,19 @@ function lockView() {
 
 mount.querySelector('#courier-start')!.addEventListener('click', () => {
   started = true;
+  audio.start();
   intro.hidden = true;
   if (matchMedia('(pointer: fine)').matches) lockView();
 });
 document.addEventListener('keydown', (event) => {
-  if (!started || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (!started || settings.paused || shop.open || game.snapshot().complete || event.metaKey || event.ctrlKey || event.altKey) return;
   if (/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(event.code)) {
     event.preventDefault();
     keys.add(event.code);
+  }
+  if (!event.repeat && event.code === 'Space') {
+    event.preventDefault();
+    if (!toss.hidden) takeAction(true, true);
   }
   if (!event.repeat && event.code === 'KeyF') takeAction(true);
   if (!event.repeat && event.code === 'KeyR') returnLoad();
@@ -145,6 +188,7 @@ canvas.addEventListener('pointerdown', (event) => {
   canvas.setPointerCapture(event.pointerId);
 });
 document.addEventListener('pointermove', (event) => {
+  if (settings.paused || shop.open) return;
   if (document.pointerLockElement === canvas) look(event.movementX, event.movementY);
   else if (drag?.id === event.pointerId) {
     const x = event.clientX - drag.x;
@@ -171,6 +215,7 @@ for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-move]')) {
   button.addEventListener('lostpointercapture', () => keys.delete(code));
 }
 
+toss.addEventListener('click', () => takeAction(true, true));
 interact.addEventListener('click', () => takeAction());
 single.addEventListener('click', () => takeAction(true));
 unload.addEventListener('click', returnLoad);
@@ -182,13 +227,47 @@ function render(delta: number): void {
   const direction = Math.atan2(state.target.x - state.x, state.z - state.target.z);
   bearing.hidden = state.complete || state.nearby;
   bearing.style.transform = `rotate(${direction - yaw}rad)`;
-  text(score, `${PARCEL_TOTAL - state.delivered} parcels left`);
+  text(score, `${(PARCEL_TOTAL - state.delivered).toLocaleString('en-US')} left · ${state.cash} cr`);
+  const eligible = !['Oversized','Heavy','Fragile','Last parcel'].includes(state.kind);
+  toss.hidden = !started || !state.carrying || distance > 6 || distance <= 2.1 || !eligible;
+  text(toss, touch.matches ? 'Throw one' : 'Throw one [Space]');
+  if (state.complete && ending.hidden && started) {
+    document.exitPointerLock?.();
+    ending.hidden = false;
+    text(stats, `${state.trips} personal trips · ${state.auto} staff deliveries · ${state.cash} cr`);
+  }
+  map.clearRect(0,0,260,260);
+  map.save();
+  map.translate(130,130);
+  map.rotate(-yaw);
+  const dot = (x: number, z: number, radius: number, color: string) => {
+    const dx = x - state.x;
+    const dz = z - state.z;
+    const scale = Math.min(3, 111 / Math.max(.1, Math.hypot(dx,dz)));
+    map.fillStyle = color;
+    map.beginPath();
+    map.arc(dx * scale, dz * scale, radius, 0, 2 * Math.PI);
+    map.fill();
+  };
+  for (const stop of ROUNDS) {
+    const point = 'x' in stop ? stop : deliveryDoor(stop.id);
+    dot(point.x, point.z, 4, '#8ea8ad');
+  }
+  dot(5.3,6.75,7,'#6cd2c5');
+  dot(state.target.x,state.target.z,10,'#ffc764');
+  map.restore();
+  map.fillStyle = 'white';
+  map.beginPath();
+  map.moveTo(130,115);
+  map.lineTo(120,140);
+  map.lineTo(140,140);
+  map.fill();
   text(destination, state.complete ? 'Every parcel delivered' :
     `${state.carrying ? state.stop.name : 'Depot parcel pile'} · ${Math.max(0, Math.round(distance))} m`);
   text(load, state.complete ? 'Shift complete' : state.carrying
-    ? `Carrying ${state.carrying} ${state.carrying === 1 ? 'parcel' : 'parcels'} · ${state.gear.name}`
+    ? `${state.carrying} × ${state.kind} · ${state.kind === 'Express' ? Math.max(0, Math.ceil(15 - state.timer / 1000)) + 's bonus' : state.gear.name}`
     : state.canUpgrade && state.next ? `${state.next.name} unlocked` : state.gear.name);
-  const quantity = state.carrying || Math.min(state.gear.capacity, state.stop.through - state.delivered);
+  const quantity = state.carrying || state.capacity;
   const parcels = quantity === 1 ? '1 parcel' : quantity + ' parcels';
   const action = state.carrying ? 'Drop off' : 'Pick up';
   const key = touch.matches ? 'Tap' : 'Press E';
@@ -217,16 +296,17 @@ function render(delta: number): void {
   text(tip, hint);
   interact.hidden = !state.nearby || !started;
   text(interact, action + (quantity > 1 ? ' all' : '') + (touch.matches ? '' : ' [E]'));
-  upgrade.hidden = !state.canUpgrade || !started;
-  if (state.canUpgrade && state.next) text(upgrade, `Use ${state.next.name.toLowerCase()}${touch.matches ? '' : ' [Q]'}`);
+  upgrade.hidden = !state.atShop || !started;
+  text(upgrade, touch.matches ? 'Depot shop' : 'Depot shop [Q]');
 
-  const routeId = state.carrying ? `${state.stop.id}:${state.gear.vehicle}` : '';
+  const vehicle = state.gearIndex >= 3 ? 'bike' as const : 'handcart' as const;
+  const routeId = state.carrying && distance > 3 ? state.stop.id : '';
   if (routeId !== guideId) {
     guideId = routeId;
     guides = [];
     if (routeId) {
       const leg = {
-        from: 'depot', to: state.stop.id, mode: state.gear.vehicle,
+        from: 'depot', to: state.stop.id, mode: vehicle,
         points: courierRoute(state.stop.id, state.target), durationMs: 0,
       };
       guides = [{ id: routeId, name: state.stop.name, durationMs: leg.durationMs,
@@ -234,15 +314,16 @@ function render(delta: number): void {
         legs: [leg] }];
     }
   }
+  if (started) audio.update(state.speed, state.gearIndex, settings.volume);
   const mapView: ChapterMapSnapshot = {
     stage: state.complete ? 'complete' : 'market',
-    orders: state.carrying ? [{
+    orders: state.carrying && !('x' in state.stop) ? [{
       id: state.stop.id, name: state.stop.name, stopId: state.stop.id, parcel: '', payout: 0, status: 'selected',
     }] : [],
     selected: state.carrying ? [state.stop.id] : [],
     selectedPlanId: routeId || null,
     previews: guides,
-    vehicle: state.gear.vehicle,
+    vehicle,
     activity: 'idle',
     activeLeg: null,
     progress: 0,
@@ -251,7 +332,10 @@ function render(delta: number): void {
     canRelocate: false,
   };
   scene.update(mapView, delta, {
-    delivered: state.delivered, walking: state.gear.name === 'On foot', stock: state.stock / PARCEL_TOTAL,
+    flight: tossTime ? (performance.now() - tossTime) / 460 : 2,
+    gear: state.gearIndex, count: state.carrying, speed: state.speed,
+    employees: state.employees, level: state.level,
+    fov: settings.fov, delivered: state.delivered, walking: state.gear.name === 'On foot', stock: state.stock / PARCEL_TOTAL,
     carrying: state.carrying > 0, eye: { x: state.x, z: state.z, yaw, pitch },
   });
 }
@@ -267,17 +351,30 @@ function frame(now: number): void {
   const delta = previous === null ? 0 : Math.min(100, now - previous);
   previous = now;
   if (!document.hidden) {
-    if (started) {
+    if (settings.paused || shop.open) {
+      keys.clear();
+      velocity = 0;
+      audio.update(0, 0, 0);
+      requestAnimationFrame(frame);
+      return;
+    }
+    if (started && !shop.open && !game.snapshot().complete) {
+      game.tick(delta);
       const s = delta / 1000;
       yaw += (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * s * 1.8;
       pitch = Math.min(1.22, Math.max(-1.22, pitch + (Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'))) * s));
       const forward = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
       const right = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
-      game.move(
-        Math.sin(yaw) * forward + Math.cos(yaw) * right,
-        -Math.cos(yaw) * forward + Math.sin(yaw) * right,
-        s,
-      );
+      if (game.snapshot().gearIndex >= 3) {
+        const acceleration = forward ? 2.6 : 4;
+        velocity += Math.max(-s * acceleration, Math.min(s * acceleration, forward - velocity));
+        yaw += right * s * 2.2 * (velocity < 0 ? -1 : 1);
+        game.move(Math.sin(yaw) * velocity, -Math.cos(yaw) * velocity, s);
+      } else {
+        velocity = 0;
+        game.move(Math.sin(yaw) * forward + Math.cos(yaw) * right,
+          -Math.cos(yaw) * forward + Math.sin(yaw) * right, s);
+      }
       if (now - savedAt > 500) { save(); savedAt = now; }
     }
     render(delta);
