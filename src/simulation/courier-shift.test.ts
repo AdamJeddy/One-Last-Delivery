@@ -7,10 +7,23 @@ import { createCourierShift } from './courier-shift';
 const fishDoor = () => ({ x: -33, z: 5.3 });
 
 describe('first-person courier', () => {
-  it('requires walking to the pile and to the delivery door', () => {
-    const game = createCourierShift(fishDoor, undefined);
+  it('shares the wide depot range across pickup, returns and shopping', () => {
+    const game = createCourierShift(fishDoor, { x: 13, z: 6.75 });
+    expect(game.snapshot()).toMatchObject({ nearby: false, atShop: false });
     game.interact();
     expect(game.snapshot().carrying).toBe(0);
+    game.move(-1, 0, .1);
+    expect(game.snapshot()).toMatchObject({ nearby: true, atShop: true });
+    game.interact();
+    expect(game.snapshot()).toMatchObject({ carrying: 1, canReturn: true });
+    const door = createCourierShift(fishDoor, { x: -28, z: 5.3, carrying: 1 });
+    door.interact();
+    expect(door.snapshot()).toMatchObject({ nearby: false, delivered: 0 });
+  });
+
+  it('allows pickup at spawn and requires walking to the door', () => {
+    const game = createCourierShift(fishDoor, undefined);
+    expect(game.snapshot().nearby).toBe(true);
     game.move(0, -1, .1);
     game.move(0, -1, .1);
     game.interact();

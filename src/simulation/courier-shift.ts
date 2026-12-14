@@ -9,7 +9,8 @@ type SavedShift = { sorted?: boolean; sortedLoads?: number; version?: number; ca
 
 const PILE = { x: 5.3, z: 6.75 };
 const START = { x: 5.3, z: 9.45 };
-const REACH = 2.1;
+const PICKUP_RADIUS = 7.5;
+const DELIVERY_RADIUS = 2.1;
 
 
 const buildings = CHAPTER_ANCHORS
@@ -82,8 +83,12 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
     return Math.hypot(x - point.x, z - point.z);
   }
 
+  function inReach() {
+    return distance() <= (carrying ? DELIVERY_RADIUS : PICKUP_RADIUS);
+  }
+
   function atShop() {
-    return !carrying && delivered < TOTAL && (distance() <= REACH || atWarehouse());
+    return !carrying && delivered < TOTAL && (inReach() || atWarehouse());
   }
 
   function capacity() {
@@ -114,7 +119,7 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
   }
 
   function interact(single = false, throwing = false) {
-    if (delivered === TOTAL || distance() > (throwing ? 6 : REACH)) return;
+    if (delivered === TOTAL || (throwing ? distance() > 6 : !inReach())) return;
     const kind = kindAt(delivered, trips);
     if (throwing && (!carrying || ['Fragile', 'Heavy', 'Oversized', 'Last parcel'].includes(kind))) return;
     if (!carrying) {
@@ -174,7 +179,7 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
       if (employees && atShop()) assignment = (assignment + 1) % 3;
     },
     returnLoad() {
-      if (Math.hypot(x - PILE.x, z - PILE.z) <= REACH) carrying = 0;
+      if (Math.hypot(x - PILE.x, z - PILE.z) <= PICKUP_RADIUS) carrying = 0;
     },
     interact,
     purchase,
@@ -183,10 +188,10 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
       const complete = delivered === TOTAL;
       const next = EQUIPMENT[gear + 1] as typeof EQUIPMENT[number] | undefined;
       return {
-        x, z, delivered, carrying, complete, nearby: !complete && distance() <= REACH,
+        x, z, delivered, carrying, complete, nearby: !complete && inReach(),
         next, target: target(), stop: roundAt(delivered), gear: EQUIPMENT[gear], gearIndex: gear,
         canUpgrade: atShop() && !!next && cash >= next.price,
-        canReturn: carrying > 0 && Math.hypot(x - PILE.x, z - PILE.z) <= REACH,
+        canReturn: carrying > 0 && Math.hypot(x - PILE.x, z - PILE.z) <= PICKUP_RADIUS,
         stock: TOTAL - delivered - carrying, kind: kindAt(delivered, trips), capacity: capacity(),
         sorted, sortedLoads, atWarehouse: atWarehouse(), cash, level, employees, boost, speed, auto, assignment, timer, trips, prices: prices(), atShop: atShop(),
       };

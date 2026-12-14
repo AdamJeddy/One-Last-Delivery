@@ -56,7 +56,7 @@ mount.innerHTML = `
   <div class="courier-start">
     <section>
       <h2>Clear the parcel pile</h2>
-      <p>Walk up to the taped boxes. Follow the arrow to your first delivery. Earn 30 credits to buy a backpack at the depot.</p>
+      <p>Pick up a parcel right where you start. Follow the arrow to the delivery mat. Earn 30 credits to buy a backpack at the depot.</p>
       <p class="courier-desktop-guide"><kbd>WASD</kbd> walk · Mouse look · <kbd>E</kbd> pick up or drop off</p>
       <p class="courier-touch-guide">Hold the arrows to walk. Drag the view to look around.</p>
       <button id="courier-start" type="button">Start walking</button>
@@ -240,7 +240,7 @@ function render(delta: number): void {
   bearing.style.transform = `rotate(${direction - yaw}rad)`;
   text(score, `${(PARCEL_TOTAL - state.delivered).toLocaleString('en-US')} left · ${state.cash} cr`);
   const eligible = !['Oversized','Heavy','Fragile','Last parcel'].includes(state.kind);
-  toss.hidden = !started || !state.carrying || distance > 6 || distance <= 2.1 || !eligible;
+  toss.hidden = !started || !state.carrying || distance > 6 || state.nearby || !eligible;
   text(toss, touch.matches ? 'Throw one' : 'Throw one [Space]');
   if (state.complete && ending.hidden && started) {
     document.exitPointerLock?.();
@@ -290,7 +290,7 @@ function render(delta: number): void {
     if (state.canUpgrade && state.next) {
       hint += ' · ' + (touch.matches ? 'Tap upgrade' : 'Q to upgrade') + ' for ' + state.next.capacity + ' per trip';
     }
-  } else if (!state.complete && distance <= 7) {
+  } else if (!state.complete && distance <= (state.carrying ? 7 : 12)) {
     hint = state.carrying ? 'Step onto the delivery mat at ' + state.stop.name : 'Walk to the taped boxes beside the depot';
   } else if (!state.complete && !state.carrying) {
     const here = PARCEL_STOPS.find(({ id }) => {
