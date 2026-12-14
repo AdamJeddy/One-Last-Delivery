@@ -20,6 +20,7 @@
  */
 
 import * as THREE from 'three';
+import { batchScenery } from './static-batches';
 import { buildExpansion } from './expansion';
 import { buildLife } from './life';
 import { buildEquipment } from './equipment';
@@ -355,6 +356,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     anisotropy: stage.anisotropy,
     signKicker: parcelStops ? 'Town delivery depot' : 'Parcels · the first lift',
   });
+  const townStart = scene.children.length;
   const town = buildChapterTown({
     scene,
     bag,
@@ -363,7 +365,10 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
   });
   // Only bake the town and permanent roads. Moving vehicles, cargo and
   // equipment must never leave a frozen silhouette in the shadow map.
-  if (firstPerson) buildExpansion(scene, factory);
+  if (firstPerson) {
+    buildExpansion(scene, factory);
+    batchScenery(scene, scene.children.slice(townStart), bag);
+  }
   const staticRoots = new Set(scene.children.filter(child => child !== camera));
   const markers: ChapterMarkerLayer = buildChapterMarkers(
     scene,
