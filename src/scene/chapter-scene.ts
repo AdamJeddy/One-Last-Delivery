@@ -22,6 +22,7 @@
 import * as THREE from 'three';
 import { brandFleet } from './livery';
 import { behindBuilding } from '../simulation/courier-shift';
+import { harbourLook, prepareSurfaces } from './retro';
 import { buildOutskirts } from './outskirts';
 import { buildAvenues } from './avenues';
 import { buildStreets } from './streets';
@@ -68,6 +69,7 @@ export type ChapterMapSnapshot = Pick<ChapterSnapshot,
 > & { readonly scene?: GameSnapshot };
 
 interface ParcelSceneView {
+  retro?: boolean;
   walking: boolean;
   stock: number;
   eye?: { readonly x: number; readonly z: number; readonly yaw: number; readonly heading: number; readonly pitch: number };
@@ -392,6 +394,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     buildAvenues(scene, bag);
     buildOutskirts(scene, factory, bag);
     buildStreets(scene, factory);
+    prepareSurfaces(scene);
     batchScenery(scene, [depotBuilding, ...scene.children.slice(townStart)], bag);
   }
   const weather = firstPerson && buildWeather(scene, factory);
@@ -440,6 +443,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     anisotropy: stage.anisotropy,
   });
 
+  const finish = firstPerson && harbourLook(scene, bag);
   let elapsedSeconds = 0;
   let disposed = false;
   let lastCursor = '';
@@ -656,7 +660,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     }
     if (firstPerson && parcelView) {
       if (weather && eye) weather(elapsedSeconds, eye.x, eye.z);
-      if (daylight) daylight(elapsedSeconds);
+      if (daylight) daylight(elapsedSeconds + (parcelView.retro ? 285 : 0));
       const placed = parcelView.loose;
       if (looseParcel) looseParcel(placed?.x ?? 0, placed?.z ?? 0, placed?.count ?? 0, parcelView.kind ?? '', parcelView.address ?? '');
       if (life) life(elapsedSeconds, riding ? eye : undefined, camera.position);
@@ -667,6 +671,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
         : parcelView.parked, parcelView.workPath, parcelView.workProgress);
       if (warehouse) warehouse(elapsedSeconds, parcelView.level ?? 0, parcelView.stock, parcelView.forklift);
     }
+    if (finish) finish(!!parcelView?.retro, elapsedSeconds);
     renderer.render(scene, camera);
     for (const { id, node, point } of districtLabels) {
       const isNext = id !== undefined && snapshot.orders[0]?.stopId === id;

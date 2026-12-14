@@ -243,6 +243,7 @@ function createWater(options: EnvironmentOptions): WaterAnimation {
   bag.add(material);
 
   const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'harbour-sea';
   mesh.position.set(0, WATER_LEVEL, COAST_Z + depth / 2 - 2);
   mesh.castShadow = false;
   mesh.receiveShadow = false;
@@ -536,6 +537,7 @@ function createSky(options: EnvironmentOptions): { clouds: CloudAnimation[]; sky
   bag.add(skyMaterial);
 
   const skyDome = new THREE.Mesh(skyGeometry, skyMaterial);
+  skyDome.name = 'harbour-sky';
   skyDome.renderOrder = -10;
   skyDome.frustumCulled = false;
   scene.add(skyDome);

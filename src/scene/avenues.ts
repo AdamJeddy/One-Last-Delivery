@@ -64,6 +64,7 @@ export function buildAvenues(scene: THREE.Scene, bag: DisposableBag) {
     bag.add(new THREE.MeshStandardMaterial({map,alphaTest:.45,roughness:.98})));
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(0,.245,12-768/18);
+  mesh.name = 'harbour-road';
   mesh.receiveShadow = true;
   scene.add(mesh);
 }

@@ -144,22 +144,26 @@ const stats = mount.querySelector<HTMLElement>('#ending-stats')!;
 const map = mount.querySelector<HTMLCanvasElement>('#radar')!.getContext('2d')!;
 let restarting = false;
 const pausePanel = document.querySelector<HTMLDialogElement>('.courier-settings')!;
+const style = pausePanel.querySelector<HTMLSelectElement>('#art-style')!;
 const detail = pausePanel.querySelector<HTMLSelectElement>('#detail')!;
 const readable = pausePanel.querySelector<HTMLInputElement>('#readable')!;
 try {
+  if (localStorage.getItem('old-style') === 'classic') style.value = 'classic';
   const quality = localStorage.getItem('old-render');
   if (quality && ['0.75','1.25','2'].includes(quality)) detail.value = quality;
   readable.checked = localStorage.getItem('old-large') === 'yes';
 } catch { /* Use defaults when storage is unavailable. */ }
 function applyDisplay() {
   scene.setResolution(Number(detail.value));
+  document.body.classList.toggle('retro',style.value === 'retro');
   document.body.classList.toggle('large-prompts', readable.checked);
   try {
+    localStorage.setItem('old-style',style.value);
     localStorage.setItem('old-render',detail.value);
     localStorage.setItem('old-large',readable.checked ? 'yes' : 'no');
   } catch { /* Settings remain active in memory. */ }
 }
-detail.onchange = readable.onchange = applyDisplay;
+style.onchange = detail.onchange = readable.onchange = applyDisplay;
 applyDisplay();
 const music = pausePanel.querySelector<HTMLInputElement>('#music')!;
 installSaveTools(pausePanel, SAVE_KEY, () => { restarting = true; });
@@ -616,6 +620,7 @@ function render(delta: number): void {
     if (flight.elapsed >= flight.duration) flight = undefined;
   }
   scene.update(mapView, delta, {
+    retro: style.value === 'retro',
     handling: state.handling, loose: flight ? null : state.loose, kind: state.kind, address: state.stop.name,
     flight,
     forklift: state.forklift ?? undefined, company: state.company, theme: state.theme, parked: parked ?? undefined, gear: state.activeGear, count: state.carrying, speed: state.speed,

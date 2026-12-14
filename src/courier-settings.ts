@@ -185,6 +185,7 @@ function dialogMarkup(): string {
   <section class="courier-settings__section" aria-labelledby="${DIALOG_ID}-preferences-title">
     <h3 class="courier-settings__section-title" id="${DIALOG_ID}-preferences-title">Settings</h3>
         ${fieldsMarkup()}
+        <label>Art style <select id="art-style"><option value="retro">Retro 3D</option><option value="classic">Original</option></select></label>
         <label>Rendering <select id="detail"><option value="0.75">Performance</option><option value="1.25" selected>Balanced</option><option value="2">High</option></select></label>
         <label><input type="checkbox" id="music"> Harbour radio</label>
         <label><input type="checkbox" id="readable"> Large prompts</label>
