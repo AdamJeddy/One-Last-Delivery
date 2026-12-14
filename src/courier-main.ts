@@ -35,7 +35,8 @@ mount.innerHTML = `
   <section class="courier-actions"  aria-label="Parcel controls">
     <p id="courier-load" aria-live="polite"></p>
     <button id="courier-interact" type="button" hidden></button>
-    <button id="toss" hidden>Throw</button>
+    <button id="sort" hidden>Sort load</button>
+    <button id="toss"  hidden>Throw</button>
     <button id="courier-single"  type="button" hidden></button>
     <button id="courier-return" type="button" hidden></button>
     <button id="courier-upgrade"  type="button" hidden></button>
@@ -86,11 +87,20 @@ const audio = createCourierAudio();
 const settings = createSettings();
 mount.querySelector('#pause')!.addEventListener('click', () => settings.open());
 const shop = createShop(game, () => { audio.cue('upgrade'); save(); render(0); });
+const sort = mount.querySelector<HTMLButtonElement>('#sort')!;
+function sortLoad() {
+  game.sort();
+  save();
+  render(0);
+}
+sort.addEventListener('click', sortLoad);
 const toss = mount.querySelector<HTMLButtonElement>('#toss')!;
 const ending = mount.querySelector<HTMLElement>('.ending')!;
 const stats = mount.querySelector<HTMLElement>('#ending-stats')!;
 const map = mount.querySelector<HTMLCanvasElement>('#radar')!.getContext('2d')!;
+let restarting = false;
 mount.querySelector('#again')!.addEventListener('click', () => {
+  restarting = true;
   writeSave({});
   location.reload();
 });
@@ -108,7 +118,7 @@ function text(node: HTMLElement, value: string): void {
   if (node.textContent !== value) node.textContent = value;
 }
 
-function save() { writeSave(game.serialize()); }
+function save() { if (!restarting) writeSave(game.serialize()); }
 let receipt = '';
 let receiptUntil = 0;
 function takeAction(one = false, throwing = false) {
@@ -167,6 +177,7 @@ document.addEventListener('keydown', (event) => {
     event.preventDefault();
     if (!toss.hidden) takeAction(true, true);
   }
+  if (!event.repeat && event.code === 'KeyT') sortLoad();
   if (!event.repeat && event.code === 'KeyF') takeAction(true);
   if (!event.repeat && event.code === 'KeyR') returnLoad();
   if (!event.repeat && (event.code === 'KeyE' || event.code === 'KeyQ')) {
@@ -253,6 +264,8 @@ function render(delta: number): void {
     const point = 'x' in stop ? stop : deliveryDoor(stop.id);
     dot(point.x, point.z, 4, '#8ea8ad');
   }
+  map.fillStyle = '#65eae2';
+  map.fillRect((14 - state.x) * 3 - 6, (-6 - state.z) * 3 - 6, 12, 12);
   dot(5.3,6.75,7,'#6cd2c5');
   dot(state.target.x,state.target.z,10,'#ffc764');
   map.restore();
@@ -292,6 +305,12 @@ function render(delta: number): void {
   text(unload, 'Return load' + (touch.matches ? '' : ' [R]'));
   if (state.canReturn) hint = 'Follow the arrow to ' + state.stop.name;
   if (performance.now() < receiptUntil) hint = receipt;
+  sort.hidden = !started || !state.atWarehouse || state.sorted || !!state.carrying || state.complete;
+  text(sort, touch.matches ? 'Sort load' : 'Sort load [T]');
+  if (state.atWarehouse && !state.carrying && !state.complete) {
+    hint = state.sorted ? 'Sorted · Pick up at the depot for +5 cr per parcel' : 'Sort your next load for 15 cr and a delivery bonus';
+  }
+  if (!state.carrying && state.delivered === PARCEL_TOTAL - 1) hint = 'One sealed parcel remains. Take it to Island Light yourself.';
   tip.hidden = !hint || !started;
   text(tip, hint);
   interact.hidden = !state.nearby || !started;

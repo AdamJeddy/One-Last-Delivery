@@ -5,7 +5,7 @@ import { PARCEL_STOPS } from './parcel-shift';
 
 export interface CourierPoint { readonly x: number; readonly z: number }
 type Stop = typeof PARCEL_STOPS[number]['id'];
-type SavedShift = { version?: number; cash?: number; trips?: number; employees?: number; level?: number; boost?: number; timer?: number; elapsed?: number; auto?: number; assignment?: number; delivered?: number; gear?: number; carrying?: number; x?: number; z?: number };
+type SavedShift = { sorted?: boolean; sortedLoads?: number; version?: number; cash?: number; trips?: number; employees?: number; level?: number; boost?: number; timer?: number; elapsed?: number; auto?: number; assignment?: number; delivered?: number; gear?: number; carrying?: number; x?: number; z?: number };
 
 const PILE = { x: 5.3, z: 6.75 };
 const START = { x: 5.3, z: 9.45 };
@@ -25,6 +25,10 @@ const obstacles = [
   { left: -4.9, right: 4.1, back: -6.5, front: -.55 },
   { left: 3.2, right: 7.6, back: 3.2, front: 6.1 },
   ...buildings,
+  { left: 9.7, right: 12.3, back: -16.5, front: -7 },
+  { left: 16.1, right: 29.4, back: -16.5, front: -7 },
+  { left: 12, right: 17, back: -16.5, front: -15.5 },
+  { left: -29.8, right: -13.1, back: -8.1, front: -3.3 },
   ...DISTRICTS.map(({ x,z }) => ({ left: x - 2.7, right: x + 2.7, back: z - 5.2, front: z - .75 })),
   ...HOMES.map(({ x, z }) => ({ left: x - 2.6, right: x + 2.6, back: z - 2.25, front: z + 2.4 })),
   ...GROVES.flatMap(({ points }) => points.map(([x, z]) => ({
@@ -61,6 +65,9 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
   let timer = integer(data.timer, 86_400_000);
   let elapsed = integer(data.elapsed, 86_400_000);
   let speed = 0;
+  let sorted = data.sorted === true;
+  let sortedLoads = integer(data.sortedLoads, TOTAL);
+  const atWarehouse = () => x >= 12.3 && x <= 16.1 && z >= -15.5 && z <= -5;
   let { x, z } = typeof data.x === 'number' && typeof data.z === 'number' && canStand(data.x, data.z)
     ? { x: data.x, z: data.z } : START;
 
@@ -76,7 +83,7 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
   }
 
   function atShop() {
-    return !carrying && delivered < TOTAL && (distance() <= REACH || Math.hypot(x - 14, z + 6) <= 3);
+    return !carrying && delivered < TOTAL && (distance() <= REACH || atWarehouse());
   }
 
   function capacity() {
@@ -123,11 +130,18 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
     if (kind === 'Mystery') rate = 10 + Math.floor(Math.random() * 16);
     delivered += count;
     carrying -= count;
-    cash += count * rate;
+    cash += count * (rate + (sorted ? 5 : 0));
+    if (!carrying) sorted = false;
     if (!carrying) trips++;
   }
 
   return {
+    sort() {
+      if (!atWarehouse() || carrying || sorted || delivered === TOTAL) return;
+      sorted = true;
+      sortedLoads++;
+      cash += 15;
+    },
     move(east: number, south: number, seconds: number) {
       const dt = Math.min(.1, Math.max(0, seconds));
       const magnitude = Math.hypot(east, south);
@@ -174,11 +188,11 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
         canUpgrade: atShop() && !!next && cash >= next.price,
         canReturn: carrying > 0 && Math.hypot(x - PILE.x, z - PILE.z) <= REACH,
         stock: TOTAL - delivered - carrying, kind: kindAt(delivered, trips), capacity: capacity(),
-        cash, level, employees, boost, speed, auto, assignment, timer, trips, prices: prices(), atShop: atShop(),
+        sorted, sortedLoads, atWarehouse: atWarehouse(), cash, level, employees, boost, speed, auto, assignment, timer, trips, prices: prices(), atShop: atShop(),
       };
     },
     serialize() {
-      return { version: 2, x, z, delivered, carrying, gear, level, employees, boost, cash, auto, assignment,
+      return { version: 2, sorted, sortedLoads, x, z, delivered, carrying, gear, level, employees, boost, cash, auto, assignment,
         trips, timer: Math.floor(timer), elapsed: Math.floor(elapsed) };
     },
   };

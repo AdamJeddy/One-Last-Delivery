@@ -93,3 +93,30 @@ it('allows a complete shift using the signed streets in both directions', () => 
   }
   expect(game.snapshot()).toMatchObject({ delivered: TOTAL, complete: true, stock: 0 });
 });
+
+it('protects carried loads from staff and reserves the last parcel for the player', () => {
+  const game = createCourierShift(deliveryDoor, {
+    version: 2, delivered: 9990, carrying: 4, gear: 6, employees: 5, level: 3,
+    x: 55, z: -27,
+  });
+  game.tick(60000);
+  expect(game.snapshot()).toMatchObject({ delivered: 9995, carrying: 4, stock: 1 });
+  game.interact();
+  game.tick(60000);
+  expect(game.snapshot()).toMatchObject({ delivered: 9999, carrying: 0, stock: 1, kind: 'Last parcel' });
+  const island = createCourierShift(deliveryDoor, { ...game.serialize(), x: 0, z: 41, carrying: 1 });
+  island.interact(true, true);
+  expect(island.snapshot().complete).toBe(false);
+  island.interact();
+  expect(island.snapshot().complete).toBe(true);
+});
+
+it('persists purchased equipment and rewards sorting once per load', () => {
+  const game = createCourierShift(deliveryDoor, { version: 2, x: 14, z: -6, cash: 30 });
+  expect(game.purchase('gear')).toBe(true);
+  expect(game.purchase('gear')).toBe(false);
+  game.sort();
+  game.sort();
+  const restored = createCourierShift(deliveryDoor, game.serialize());
+  expect(restored.snapshot()).toMatchObject({ gearIndex: 1, cash: 15, sorted: true, sortedLoads: 1 });
+});

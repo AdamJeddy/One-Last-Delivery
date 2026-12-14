@@ -15,7 +15,14 @@ export function createShop(game: ReturnType<typeof createCourierShift>, changed:
       <p>${state.cash} cr available · ${state.gear.name}</p>
       <div class="stocklist"></div>
       <p>${state.employees} couriers · ${state.auto} delivered by staff</p>
-      <p>${sorting[state.level]} · ${state.boost} speed upgrades</p>`;
+      <p>${sorting[state.level]} · ${state.boost} speed upgrades</p>
+      <p>Sort at the warehouse, east of the depot. Look for the cyan square on your map.</p>
+      <h3>Milestones</h3>
+      <p>${[
+        [state.trips > 0, 'First delivery'], [state.sortedLoads > 0, 'Sorter'],
+        [state.gearIndex >= 3, 'On wheels'], [state.employees > 0, 'Employer'],
+        [state.delivered >= 300, 'Town regular'], [state.auto >= 1000, 'Fleet manager'],
+      ].map(([earned, label]) => (earned ? '✓ ' : '○ ') + label).join(' · ')}</p>`;
     const list = dialog.querySelector('.stocklist')!;
     function offer(key: keyof typeof state.prices, name: string) {
       const price = state.prices[key];

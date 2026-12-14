@@ -1,3 +1,4 @@
+import { courierRoute } from '../shared/neighbourhood';
 /**
  * One Last Delivery — campaign map expansion (task 3A + 5B).
  *
@@ -167,18 +168,7 @@ const ROADS: readonly RoadSpec[] = [
   {
     id: 'north-avenue',
     district: 'highlands',
-    points: [
-      { x: 5, z: 7 },
-      { x: 4.6, z: 3 },
-      { x: 4, z: -1 },
-      { x: 3.4, z: -6 },
-      { x: 2.8, z: -12 },
-      { x: 2.6, z: -19 },
-      { x: 3, z: -27 },
-      { x: 3.4, z: -34 },
-      { x: 3.8, z: -39 },
-      { x: 4, z: -44 },
-    ],
+    points: courierRoute('highlands', EXPANSION_DISTRICTS.find(site => site.id === 'highlands')!.front),
     width: 3.6,
     color: 0xcbb691,
     lift: 0.08,
@@ -187,17 +177,7 @@ const ROADS: readonly RoadSpec[] = [
   {
     id: 'garden-row-avenue',
     district: 'suburb',
-    points: [
-      { x: 4, z: -1 },
-      { x: -2, z: -3 },
-      { x: -8, z: -6 },
-      { x: -14, z: -9 },
-      { x: -20, z: -12 },
-      { x: -26, z: -15 },
-      { x: -31, z: -17.5 },
-      { x: -34, z: -19.5 },
-      { x: -37, z: -22 },
-    ],
+    points: courierRoute('suburb', EXPANSION_DISTRICTS.find(site => site.id === 'suburb')!.front),
     width: 2.8,
     color: 0xc6b18a,
     lift: 0.075,
@@ -206,15 +186,7 @@ const ROADS: readonly RoadSpec[] = [
   {
     id: 'city-avenue',
     district: 'downtown',
-    points: [
-      { x: -14, z: -9 },
-      { x: -16, z: -14 },
-      { x: -18, z: -19 },
-      { x: -19, z: -24 },
-      { x: -20, z: -29 },
-      { x: -20.5, z: -32.5 },
-      { x: -21, z: -36 },
-    ],
+    points: courierRoute('downtown', EXPANSION_DISTRICTS.find(site => site.id === 'downtown')!.front),
     width: 2.6,
     color: 0xbfa882,
     lift: 0.075,
@@ -223,18 +195,7 @@ const ROADS: readonly RoadSpec[] = [
   {
     id: 'freight-avenue',
     district: 'industrial',
-    points: [
-      { x: 5, z: 7 },
-      { x: 7.5, z: 5.2 },
-      { x: 11, z: 3.2 },
-      { x: 15, z: 1.2 },
-      { x: 19.5, z: -1 },
-      { x: 24, z: -3.5 },
-      { x: 28.5, z: -6.2 },
-      { x: 32, z: -8.6 },
-      { x: 34.5, z: -10.5 },
-      { x: 36, z: -12 },
-    ],
+    points: courierRoute('industrial', EXPANSION_DISTRICTS.find(site => site.id === 'industrial')!.front),
     width: 3,
     color: 0xc3ad8a,
     lift: 0.08,
@@ -243,17 +204,7 @@ const ROADS: readonly RoadSpec[] = [
   {
     id: 'air-cargo-avenue',
     district: 'airport',
-    points: [
-      { x: 24, z: -3.5 },
-      { x: 29, z: -5.5 },
-      { x: 34, z: -8 },
-      { x: 39, z: -10.5 },
-      { x: 44, z: -13.5 },
-      { x: 48.5, z: -17 },
-      { x: 52, z: -21 },
-      { x: 54, z: -24.5 },
-      { x: 55, z: -28 },
-    ],
+    points: courierRoute('airport', EXPANSION_DISTRICTS.find(site => site.id === 'airport')!.front),
     width: 2.9,
     color: 0xc7b38e,
     lift: 0.08,
