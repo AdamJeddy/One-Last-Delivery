@@ -4,6 +4,12 @@ import { HOMES, GROVES } from '../shared/neighbourhood';
  * terraced squares, the direct staircases, balustrades, lamps and the district
  * signposts.
  *
+ * The `HOMES` plots are dressed from the street up: the facade carries window
+ * shutters, lintels, a street-number plaque and one of four porch variants,
+ * while `./gardens` fills the fenced garden strip in front of each house. Every
+ * house detail is flush with the facade or kept inside the shared home
+ * collision footprint (`courier-shift.ts`), so nothing obstructs the courier.
+ *
  * All heights come from `terrainHeight` after the chapter terraces are
  * installed, so the paving, the markers, the cart and the lift all agree on the
  * ground. Paving meshes hug the terrain per-vertex, which keeps the edges of a
@@ -13,6 +19,7 @@ import { HOMES, GROVES } from '../shared/neighbourhood';
 import * as THREE from 'three';
 import type { PrimitiveFactory } from './primitives';
 import { createLabelTexture } from './textures';
+import { buildGardens } from './gardens';
 import {
   CHAPTER_ROADS,
   CHAPTER_STAIRS,
@@ -49,6 +56,84 @@ interface FlickerLamp {
 const STONE = 0x9d9587;
 const STONE_DARK = 0x7f786c;
 const PAVING_EDGE = 0xaea28c;
+
+const SHUTTER_TONES = [0x345562, 0x5c7060, 0x8a5044, 0x4f6270, 0x7a5b3a, 0x9b8a6a] as const;
+const TRIM_TONES = [0xe9dfc9, 0xd9c9a8, 0xf1e7d2] as const;
+const PORCH_TONES = [0x6b4a2f, 0x7a583a, 0x835b3f] as const;
+const LANTERN_TONE = 0xffd9a0;
+const NUMERAL_TONE = 0x33291f;
+
+/**
+ * Seven-segment masks for the street-number plaque. Bit order: top, top-right,
+ * bottom-right, bottom, bottom-left, top-left, middle.
+ */
+const DIGIT_SEGMENTS = [
+  0b0111111, 0b0000110, 0b1011011, 0b1001111, 0b1100110,
+  0b1101101, 0b1111101, 0b0000111, 0b1111111, 0b1101111,
+] as const;
+
+interface InstancePlacement {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+/** One instanced mesh for repeated, axis-aligned house trinkets. */
+function addInstances(
+  parent: THREE.Object3D,
+  geometry: THREE.BufferGeometry,
+  material: THREE.Material,
+  placements: readonly InstancePlacement[],
+  castShadow: boolean,
+): void {
+  if (placements.length === 0) return;
+  const mesh = new THREE.InstancedMesh(geometry, material, placements.length);
+  const matrix = new THREE.Matrix4();
+  for (let index = 0; index < placements.length; index += 1) {
+    const placement = placements[index]!;
+    matrix.makeTranslation(placement.x, placement.y, placement.z);
+    mesh.setMatrixAt(index, matrix);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.castShadow = castShadow;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+}
+
+/** Brass door plaque with low-poly seven-segment numerals. */
+function buildStreetNumber(
+  home: THREE.Group,
+  factory: PrimitiveFactory,
+  number: number,
+  x: number,
+  y: number,
+  z: number,
+): void {
+  const digits = String(number).split('').map(Number);
+  const plate = factory.box(.3, .2, .03, 0xd6b878, { roughness: .55, metalness: .35 });
+  plate.position.set(x, y, z);
+  home.add(plate);
+
+  const horizontal: InstancePlacement[] = [];
+  const vertical: InstancePlacement[] = [];
+  const spacing = .085;
+  for (let digitIndex = 0; digitIndex < digits.length; digitIndex += 1) {
+    const mask = DIGIT_SEGMENTS[digits[digitIndex]!] ?? 0;
+    const centerX = x + (digitIndex - (digits.length - 1) / 2) * spacing;
+    const faceZ = z + .024;
+    if (mask & 0b0000001) horizontal.push({ x: centerX, y: y + .052, z: faceZ });
+    if (mask & 0b0000010) vertical.push({ x: centerX + .028, y: y + .026, z: faceZ });
+    if (mask & 0b0000100) vertical.push({ x: centerX + .028, y: y - .026, z: faceZ });
+    if (mask & 0b0001000) horizontal.push({ x: centerX, y: y - .052, z: faceZ });
+    if (mask & 0b0010000) vertical.push({ x: centerX - .028, y: y - .026, z: faceZ });
+    if (mask & 0b0100000) vertical.push({ x: centerX - .028, y: y + .026, z: faceZ });
+    if (mask & 0b1000000) horizontal.push({ x: centerX, y, z: faceZ });
+  }
+
+  const numeral = factory.standard(NUMERAL_TONE, { roughness: .5, metalness: .2 });
+  addInstances(home, factory.boxGeometry(.056, .016, .012), numeral, horizontal, false);
+  addInstances(home, factory.boxGeometry(.016, .042, .012), numeral, vertical, false);
+}
 
 /** Samples the authored control points into a ground-following ribbon. */
 function buildRoadSurface(
@@ -364,35 +449,179 @@ function plantTrees(options: ChapterTownOptions, group: THREE.Group): void {
   }
 }
 
-function buildHomes({ factory }: ChapterTownOptions, group: THREE.Group) {
-  for (const { x, z, paint } of HOMES) {
+/** Window centres on the facade, mirrored by the garden layer. */
+const WINDOW_OFFSET = 1.36;
+
+/** Low timber porch railings on both sides of the stoop. */
+function buildPorchRailings(
+  home: THREE.Group,
+  factory: PrimitiveFactory,
+  stoopWidth: number,
+  stoopBase: number,
+  tone: number,
+): void {
+  const railX = stoopWidth / 2 - .03;
+  for (const side of [-1, 1]) {
+    const rail = factory.box(.05, .05, .34, tone, { roughness: .9 });
+    rail.position.set(side * railX, stoopBase + .42, 2.18);
+    rail.castShadow = true;
+    home.add(rail);
+    for (const railZ of [2.03, 2.13, 2.23]) {
+      const baluster = factory.box(.035, .38, .035, tone, { roughness: .9 });
+      baluster.position.set(side * railX, stoopBase + .2, railZ);
+      baluster.castShadow = false;
+      home.add(baluster);
+    }
+  }
+}
+
+/**
+ * The fourteen street-front homes. The shell, roof and windows keep their
+ * original proportions; the facade now carries shutters, lintels, a brass
+ * number plaque and one of four porch treatments. Every protrusion stops at
+ * the shared collision front (local z = 2.4) or sits flush with the facade.
+ */
+function buildHomes({ factory }: ChapterTownOptions, group: THREE.Group): void {
+  HOMES.forEach(({ x, z, paint }, index) => {
     const home = new THREE.Group();
     const base = groundAt(x, z + 2);
     home.position.set(x, base, z);
+    home.name = `chapter-home:${index + 1}`;
     const roof = z < -30 ? 0x40546a : z < -10 ? 0xab5039 : 0x405f63;
     const height = x % 2 ? 5.5 : 4.6;
+    const shutterTone = SHUTTER_TONES[index % SHUTTER_TONES.length]!;
+    const trimTone = TRIM_TONES[index % TRIM_TONES.length]!;
+    const porchTone = PORCH_TONES[index % PORCH_TONES.length]!;
+    // The house base was sampled at z + 2; the stoop sits slightly downhill.
+    const frontDrop = groundAt(x, z + 2.34) - base;
     const box = (w: number, h: number, d: number, color: number, dx: number, y: number, dz: number) => {
       const part = factory.box(w, h, d, color);
       part.position.set(dx, y, dz);
       home.add(part);
       return part;
     };
+
     box(4.9, 1.6, 4.1, 0x86796a, 0, -.5, 0);
     box(4.7, height, 4, paint, 0, height / 2, 0);
+
+    // Windows, flanking shutters and head lintels, instanced per house.
+    const shutterPanels: InstancePlacement[] = [];
+    const shutterSlats: InstancePlacement[] = [];
+    const lintels: InstancePlacement[] = [];
     for (const side of [-1, 1]) {
-      box(5.2, .22, 2.55, roof, 0, height + .43, side * 1.1).rotation.x = side * .42;
       for (const y of [1.55, height - 1.15]) {
-        box(1.12, 1.3, .12, 0xffebc6, side * 1.35, y, 2);
-        box(.91, 1.09, .14, 0x345562, side * 1.35, y, 2.04);
-        box(.07, 1.1, .16, 0xf9deb1, side * 1.35, y, 2.08);
+        const windowX = side * WINDOW_OFFSET;
+        box(1.12, 1.3, .12, 0xffebc6, windowX, y, 2);
+        box(.91, 1.09, .14, 0x345562, windowX, y, 2.04);
+        box(.07, 1.1, .16, 0xf9deb1, windowX, y, 2.08);
+        for (const flank of [-1, 1]) {
+          const shutterX = windowX + flank * .64;
+          shutterPanels.push({ x: shutterX, y, z: 2.03 });
+          for (const slatY of [-.32, 0, .32]) {
+            shutterSlats.push({ x: shutterX, y: y + slatY, z: 2.068 });
+          }
+        }
+        lintels.push({ x: windowX, y: y + .72, z: 2.045 });
       }
+      box(5.2, .22, 2.55, roof, 0, height + .43, side * 1.1).rotation.x = side * .42;
     }
+    addInstances(
+      home,
+      factory.boxGeometry(.42, 1.18, .05),
+      factory.standard(shutterTone, { roughness: .88 }),
+      shutterPanels,
+      true,
+    );
+    addInstances(
+      home,
+      factory.boxGeometry(.34, .035, .014),
+      factory.standard(shutterTone, { roughness: .88 }),
+      shutterSlats,
+      false,
+    );
+    addInstances(
+      home,
+      factory.boxGeometry(1.34, .07, .09),
+      factory.standard(trimTone, { roughness: .9 }),
+      lintels,
+      false,
+    );
+
     box(4.7, 1, 2.1, paint, 0, height + .2, 0);
     box(.56, 1.55, .58, 0x834733, 1.45, height + .88, -.5);
+    box(.68, .08, .7, 0x5f574c, 1.45, height + 1.69, -.5);
+    if (index % 2 === 0) {
+      const chimneyPot = factory.cylinder(.08, .11, .32, 6, 0x3d3a36);
+      chimneyPot.position.set(1.45, height + 1.89, -.5);
+      home.add(chimneyPot);
+    }
+
+    // Door, painted casing and the brass street number on the door panel.
     box(1, 2.1, .15, 0x704632, 0, 1.22, 2);
-    box(1.35, .19, .65, 0xb5a590, 0, .1, 2.27);
+    for (const side of [-1, 1]) box(.08, 2.3, .1, trimTone, side * .54, 1.25, 2.04);
+    box(1.22, .1, .12, trimTone, 0, 2.32, 2.04);
+    const knob = factory.octahedron(.035, 0xc9a85a, { metalness: .45, roughness: .4 });
+    knob.position.set(.37, 1.06, 2.09);
+    knob.castShadow = false;
+    home.add(knob);
+    buildStreetNumber(home, factory, index + 1, .3, 1.72, 2.09);
+
+    // Porch: a two-step stone stoop for every house, then a varied canopy.
+    const variant = index % 4;
+    const stoopWidth = 1.46 + (index % 3) * .14;
+    const stoopBase = frontDrop + .24;
+    box(stoopWidth, .22, .26, 0x9c9285, 0, frontDrop + .13, 2.13);
+    box(stoopWidth + .14, .12, .2, 0x8a8175, 0, frontDrop + .07, 2.27);
+    box(.72, .02, .22, 0x5a5550, 0, stoopBase + .01, 2.22);
+    const postX = stoopWidth / 2 - .06;
+    const beamY = stoopBase + 2.16;
+    for (const side of [-1, 1]) {
+      box(.1, 2.1, .1, porchTone, side * postX, stoopBase + 1.05, 2.2);
+    }
+
+    if (variant === 0) {
+      // Gabled portico: header, two pitched panels and a ridge cap.
+      box(stoopWidth + .42, .12, .12, porchTone, 0, beamY, 2.2);
+      const halfWidth = (stoopWidth + .54) / 2;
+      for (const side of [-1, 1]) {
+        const panel = box(halfWidth, .07, .39, trimTone, side * halfWidth * .47, beamY + .27, 2.195);
+        panel.rotation.z = -side * .2;
+      }
+      box(.12, .08, .38, porchTone, 0, beamY + .39, 2.19);
+    } else if (variant === 1) {
+      // Sloped timber awning carried on two diagonal brackets.
+      box(stoopWidth + .42, .08, .38, trimTone, 0, beamY + .1, 2.19).rotation.x = .2;
+      for (const side of [-1, 1]) {
+        box(.06, .38, .06, porchTone, side * (postX - .04), beamY - .19, 2.07).rotation.x = .55;
+      }
+    } else if (variant === 2) {
+      // Flat canopy with a fascia board and low side railings.
+      box(stoopWidth + .42, .12, .12, porchTone, 0, beamY, 2.2);
+      box(stoopWidth + .42, .07, .4, trimTone, 0, beamY + .18, 2.2);
+      box(stoopWidth + .42, .12, .05, porchTone, 0, beamY + .1, 2.37);
+      buildPorchRailings(home, factory, stoopWidth, stoopBase, porchTone);
+    } else {
+      // Open pergola: front beam, three rafters and side railings.
+      box(stoopWidth + .42, .1, .1, porchTone, 0, beamY, 2.2);
+      for (const offset of [-1, 0, 1]) {
+        box(.07, .07, .4, porchTone, offset * (stoopWidth / 2 - .1), beamY + .1, 2.2);
+      }
+      buildPorchRailings(home, factory, stoopWidth, stoopBase, porchTone);
+    }
+
+    // Porch-post lantern: warm emissive pane, no extra scene light.
+    box(.16, .22, .1, 0x3d4145, postX, 2.0, 2.32);
+    const glow = factory.box(.12, .16, .05, LANTERN_TONE, {
+      roughness: .4,
+      emissive: 0xffbf6b,
+      emissiveIntensity: 1.2,
+    });
+    glow.position.set(postX, 2.0, 2.37);
+    glow.castShadow = false;
+    home.add(glow);
+
     group.add(home);
-  }
+  });
 }
 
 export function buildChapterTown(options: ChapterTownOptions): ChapterTownLayer {
@@ -403,6 +632,7 @@ export function buildChapterTown(options: ChapterTownOptions): ChapterTownLayer 
   buildRoads(options, group);
   plantTrees(options, group);
   buildHomes(options, group);
+  buildGardens(options.scene, options.factory);
   for (const plaza of PLAZAS) buildPlaza(options, plaza, group);
   buildStairsLayer(options, group);
   for (const plaza of PLAZAS) buildBalustrade(options, plaza, group);
