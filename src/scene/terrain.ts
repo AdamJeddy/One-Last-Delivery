@@ -123,7 +123,9 @@ export function terrainHeight(x: number, z: number): number {
     const drowned = smoothstep(COAST_Z - 1.5, COAST_Z + 1.5, z);
     height += (WATER_LEVEL - 1.4 - height) * drowned;
   }
-  return levelTown ? .2 + (height - .2) * smoothstep(77, 90, -z) : height;
+  if (!levelTown) return height;
+  const ridge = .77 + .18*Math.sin(x*.076) + .08*Math.cos(x*.19+z*.06);
+  return .2 + (height - .2) * ridge * smoothstep(77, 113, -z);
 }
 
 export interface EnvironmentLayer {

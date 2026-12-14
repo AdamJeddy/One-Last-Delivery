@@ -1,6 +1,6 @@
 import { talents, effects } from './talents';
 import { deliveryReward, milestoneBonus } from './rewards';
-import { HOMES, GROVES } from '../shared/neighbourhood';
+import { HOMES, GROVES, LANDMARKS } from '../shared/neighbourhood';
 import { CHAPTER_ANCHORS } from '../shared/first-lift';
 import { ROUNDS, DISTRICTS, EQUIPMENT, TOTAL, kindAt, roundAt } from './campaign';
 import { PARCEL_STOPS } from './parcel-shift';
@@ -37,6 +37,7 @@ const obstacles = [
   { left: -4.9, right: 4.1, back: -6.5, front: -.55 },
   { left: 3.2, right: 7.1, back: 1.1, front: 4.16 },
   ...buildings,
+  ...LANDMARKS.map(({x,z,radius:r}) => ({left:x-r,right:x+r,back:z-r,front:z+r})),
   { left: 9.7, right: 12.3, back: -16.5, front: -7 },
   { left: 16.1, right: 29.4, back: -16.5, front: -7 },
   { left: 12, right: 17, back: -16.5, front: -15.5 },

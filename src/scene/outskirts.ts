@@ -3,9 +3,11 @@ import type { PrimitiveFactory } from './primitives';
 import type { DisposableBag } from './utils';
 import { DISTRICTS } from '../simulation/campaign';
 import { createLabelTexture } from './textures';
+import { buildLandmarks } from './landmarks';
 import { groundAt } from './chapter-layout';
 
 export function buildOutskirts(scene: THREE.Scene, factory: PrimitiveFactory, bag: DisposableBag) {
+  buildLandmarks(scene, factory);
   for (const stop of DISTRICTS) {
     if (stop.id !== 'orchard' && stop.id !== 'arcade') continue;
     const farm = stop.id === 'orchard';

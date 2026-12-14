@@ -18,7 +18,16 @@ export const HOMES = [
   { x: 26, z: -39, paint: 0xf8deac },
 ];
 
+export const LANDMARKS = [
+  { x: -57, z: -35, radius: 2.6 },
+  { x: 0, z: -69, radius: 2.5 },
+  { x: 60, z: -40, radius: 2.6 },
+];
+
 export const GROVES = [
+  { color: 0x4d844d, points: [-63,-61,-53,-48,-43].map((x,i) => [x,-18+i%2*2]) },
+  { color: 0x39705c, points: [-37,-30,-23,-16,-9,9,16,23,30,37].map(x => [x,-54]) },
+  { color: 0xb86b3f, points: [-42,-37,-32,-27,-22].map(z => [65,z]) },
   { color: 0x9d5f37, points: [[-23, -15], [-21.8, -17], [-16, -22], [-12, -23], [-8, -22]] },
   { color: 0x315f55, points: [[.2, -31], [10, -33], [11, -35], [38, -21], [40, -23], [32, -33]] },
 ];

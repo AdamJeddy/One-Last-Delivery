@@ -443,11 +443,17 @@ function plantTrees(options: ChapterTownOptions, group: THREE.Group): void {
       const height = 2.0 + Math.abs(x % 5) * .32;
       const trunk = options.factory.cylinder(.11, .22, height, 6, 0x674835);
       trunk.position.set(x, ground + height / 2, z);
-      const crown = options.factory.cone(height * .48, height * 1.3, 7, color);
-      crown.position.set(x, ground + height * 1.06, z);
-      crown.rotation.y = x * .19;
-      crown.castShadow = true;
-      group.add(trunk, crown);
+      group.add(trunk);
+      for (let i=0; i<4; i++) {
+        const angle = x*.76 + i*2.094;
+        const tint = new THREE.Color(color).multiplyScalar(i === 3 ? 1.42 : .88 + .12*i);
+        const crown = options.factory.icosahedron(height * .37, tint.getHex());
+        const radius = i === 3 ? 0 : height*.24;
+        crown.position.set(x + Math.cos(angle)*radius, ground + height*(i === 3 ? 1.25 : .93), z + Math.sin(angle)*radius);
+        crown.rotation.y = angle;
+        crown.castShadow = true;
+        group.add(crown);
+      }
     }
   }
 }
