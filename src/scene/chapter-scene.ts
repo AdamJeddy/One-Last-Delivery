@@ -65,7 +65,7 @@ interface ParcelSceneView {
   carrying?: boolean;
   delivered?: number;
   fov?: number;
-  flight?: number;
+  flight?: { x: number; z: number; elapsed: number };
   speed?: number;
   count?: number;
   gear?: number;
@@ -315,9 +315,11 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     carriedBox.add(tape);
     carriedBox.position.set(.31, -.28, -.66);
     carriedBox.rotation.set(.14, -.16, -.08);
-    camera.add(carriedBox);
+    scene.add(carriedBox);
     scene.add(camera);
   }
+  const launch = new THREE.Vector3();
+  const landingPoint = new THREE.Vector3();
   const eyeTarget = new THREE.Vector3();
   let eyeHeight: number | null = null;
   const projected = new THREE.Vector3();
@@ -573,10 +575,16 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
       camera.lookAt(eyeTarget);
     }
     if (carriedBox) {
-      const t = parcelView?.flight ?? 2;
-      carriedBox.visible = t >= 0 && t < 1;
-      if (carriedBox.visible) {
-        carriedBox.position.set(.25 * (1 - t), -.26 + 4 * t * (1 - t) - t * 1.18, -.66 - 4 * t);
+      const flight = parcelView?.flight;
+      carriedBox.visible = !!flight;
+      if (flight) {
+        const t = flight.elapsed / 460;
+        if (t === 0) {
+          camera.localToWorld(launch.set(.19, -.23, -.68));
+          landingPoint.set(flight.x, groundAt(flight.x, flight.z) + .22, flight.z);
+        }
+        carriedBox.position.lerpVectors(launch, landingPoint, t);
+        carriedBox.position.y += 3.4 * t * (1 - t);
         carriedBox.rotation.x = t * Math.PI * 2;
       }
     }

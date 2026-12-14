@@ -1020,7 +1020,7 @@ export function buildEquipment(
       }
       if (index < desired && index >= shownDesired) {
         box.state = STACK_ENTERING;
-        box.timer = 0;
+        box.timer = -index * .065;
         box.root.visible = true;
         resetBox(box);
       } else if (index >= desired && index < shownDesired) {
@@ -1165,6 +1165,8 @@ export function buildEquipment(
       const box = cargo.boxes[index]!;
       if (box.state === STACK_ENTERING) {
         box.timer += dt;
+        if (box.timer < 0) { box.root.visible = false; continue; }
+        box.root.visible = true;
         const progress = Math.min(1, box.timer / STACK_ENTER_SECONDS);
         const ease = 1 - Math.pow(1 - progress, 3);
         box.root.position.set(box.baseX, box.baseY - (1 - ease) * 0.2, box.baseZ);

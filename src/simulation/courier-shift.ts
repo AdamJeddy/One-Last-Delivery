@@ -119,6 +119,10 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
   }
 
   function interact(single = false, throwing = false) {
+    if (!throwing && carrying && Math.hypot(x - PILE.x, z - PILE.z) <= PICKUP_RADIUS) {
+      if (carrying < capacity()) carrying = single ? carrying + 1 : capacity();
+      return;
+    }
     if (delivered === TOTAL || (throwing ? distance() > 6 : !inReach())) return;
     const kind = kindAt(delivered, trips);
     if (throwing && (!carrying || ['Fragile', 'Heavy', 'Oversized', 'Last parcel'].includes(kind))) return;
@@ -193,6 +197,7 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
         x, z, delivered, carrying, complete, nearby: !complete && inReach(),
         next, target: target(), stop: roundAt(delivered), gear: EQUIPMENT[gear], gearIndex: gear,
         canUpgrade: atShop() && !!next && cash >= next.price,
+        canTopUp: carrying > 0 && carrying < capacity() && Math.hypot(x - PILE.x, z - PILE.z) <= PICKUP_RADIUS,
         canReturn: carrying > 0 && Math.hypot(x - PILE.x, z - PILE.z) <= PICKUP_RADIUS,
         stock: TOTAL - delivered - carrying, kind: kindAt(delivered, trips), capacity: capacity(),
         sorted, sortedLoads, atWarehouse: atWarehouse(), cash, level, employees, boost, speed, auto, assignment, timer, trips, prices: prices(), atShop: atShop(),

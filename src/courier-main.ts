@@ -116,7 +116,7 @@ function stopMotion() {
   keys.clear();
   velocity = east = south = 0;
 }
-let tossTime = 0;
+let flight: { x: number; z: number; elapsed: number } | undefined;
 let guideId = '';
 let guides: ChapterMapSnapshot['previews'] = [];
 const keys = new Set<string>();
@@ -137,10 +137,16 @@ function takeAction(one = false, throwing = false) {
       receiptUntil = performance.now() + 1100;
       return;
     }
-    tossTime = performance.now();
+
   }
   game.interact(one, throwing);
-  const delivered = game.snapshot().delivered - before.delivered;
+  const after = game.snapshot();
+  const delivered = after.delivered - before.delivered;
+  if (throwing && delivered) flight = { ...before.target, elapsed: 0 };
+  if (after.carrying > before.carrying) {
+    receipt = after.canTopUp ? (touch.matches ? 'Add one or fill your load' : 'F adds one more · E fills the load') : 'Loaded · ' + after.stop.name;
+    receiptUntil = performance.now() + 900;
+  }
   if (game.snapshot().carrying > before.carrying) audio.cue('pickup');
   if (delivered) {
     audio.cue(game.snapshot().complete ? 'finish' : 'delivery');
@@ -152,6 +158,7 @@ function takeAction(one = false, throwing = false) {
 }
 function returnLoad() {
   game.returnLoad();
+  receiptUntil = 0;
   save();
   render(0);
 }
@@ -293,7 +300,7 @@ function render(delta: number): void {
     : state.canUpgrade && state.next ? `${state.next.name} unlocked` : state.gear.name);
   const quantity = state.carrying || state.capacity;
   const parcels = quantity === 1 ? '1 parcel' : quantity + ' parcels';
-  const action = state.carrying ? 'Drop off' : 'Pick up';
+  const action = state.canTopUp ? 'Add' : state.carrying ? 'Drop off' : 'Pick up';
   const key = touch.matches ? 'Tap' : 'Press E';
   let hint = '';
   if (state.nearby) {
@@ -310,11 +317,14 @@ function render(delta: number): void {
     });
     if (here) hint = 'Empty hands · Follow the arrow back to the depot';
   }
-  single.hidden = !started || !state.nearby || quantity < 2;
+  single.hidden = !started || !state.canTopUp && (!state.nearby || quantity < 2);
   text(single, action + ' one' + (touch.matches ? '' : ' [F]'));
   unload.hidden = !started || !state.canReturn;
   text(unload, 'Return load' + (touch.matches ? '' : ' [R]'));
-  if (state.canReturn) hint = 'Follow the arrow to ' + state.stop.name;
+  if (state.canReturn) hint = state.canTopUp
+    ? 'Room for ' + (state.capacity - state.carrying) + ' more · ' + state.stop.name
+    : state.delivered < 3 ? (touch.matches ? 'Hold Run and ↑ to sprint' : 'Hold Shift to sprint') : '';
+  if (!toss.hidden) hint = touch.matches ? 'Face the mat and tap Throw' : 'Face the mat and press Space to throw';
   if (performance.now() < receiptUntil) hint = receipt;
   sort.hidden = !started || !state.atWarehouse || state.sorted || !!state.carrying || state.complete;
   text(sort, touch.matches ? 'Sort load' : 'Sort load [T]');
@@ -324,8 +334,8 @@ function render(delta: number): void {
   if (!state.carrying && state.delivered === PARCEL_TOTAL - 1) hint = 'One sealed parcel remains. Take it to Island Light yourself.';
   tip.hidden = !hint || !started;
   text(tip, hint);
-  interact.hidden = !state.nearby || !started;
-  text(interact, action + (quantity > 1 ? ' all' : '') + (touch.matches ? '' : ' [E]'));
+  interact.hidden = !(state.nearby || state.canTopUp) || !started;
+  text(interact, (state.canTopUp ? 'Fill load' : action + (quantity > 1 ? ' all' : '')) + (touch.matches ? '' : ' [E]'));
   upgrade.hidden = !state.atShop || !started;
   text(upgrade, touch.matches ? 'Depot shop' : 'Depot shop [Q]');
 
@@ -361,8 +371,9 @@ function render(delta: number): void {
     liftReady: false,
     canRelocate: false,
   };
+  if (flight && (flight.elapsed += delta) >= 460) flight = undefined;
   scene.update(mapView, delta, {
-    flight: tossTime ? (performance.now() - tossTime) / 460 : 2,
+    flight,
     gear: state.gearIndex, count: state.carrying, speed: state.speed,
     employees: state.employees, level: state.level,
     fov: settings.fov, delivered: state.delivered, walking: state.gear.name === 'On foot', stock: state.stock / PARCEL_TOTAL,

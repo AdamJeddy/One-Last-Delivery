@@ -144,3 +144,15 @@ it('limits sprint to walking gear and stops footsteps at the quay edge', () => {
   edge.move(0, 1, .1, true);
   expect(edge.snapshot().speed).toBe(0);
 });
+
+it('loads one at a time or fills the remaining backpack without duplicating stock', () => {
+  const game = createCourierShift(fishDoor, { version: 2, gear: 1 });
+  game.interact(true);
+  game.interact(true);
+  expect(game.snapshot()).toMatchObject({ carrying: 2, canTopUp: true, stock: 9998 });
+  game.interact();
+  game.interact();
+  expect(game.snapshot()).toMatchObject({ carrying: 4, canTopUp: false, stock: 9996 });
+  game.returnLoad();
+  expect(game.snapshot()).toMatchObject({ carrying: 0, stock: 10000 });
+});
