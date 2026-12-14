@@ -1,0 +1,40 @@
+import { expect, it } from 'vitest';
+import { deliveryDoor } from '../scene/chapter-markers';
+import { createCourierShift } from './courier-shift';
+
+const van = { version: 2, delivered: 3, gear: 5, cash: 500, x: 16, z: 7 };
+
+it('preserves a split manifest across unloading, delivery, a reload and remounting', () => {
+  const game = createCourierShift(deliveryDoor, { ...van, x: 10 });
+  game.plan();
+  expect(game.snapshot()).toMatchObject({ carrying: 21, split: 10, stop: {id:'bakery'} });
+  game.park(0);
+  game.transfer();
+  expect(game.snapshot()).toMatchObject({ carrying: 4, parked: {count:17}, stock:9976 });
+  const walk = createCourierShift(deliveryDoor, { ...game.serialize(), ...deliveryDoor('bakery') });
+  walk.interact();
+  expect(walk.snapshot()).toMatchObject({ delivered:7, split:6, stock:9976 });
+  const resume = createCourierShift(deliveryDoor, { ...walk.serialize(), x:12.4,z:7 });
+  resume.park(0);
+  expect(resume.snapshot()).toMatchObject({ parked:null, carrying:17, activeGear:5 });
+  const route = createCourierShift(deliveryDoor, { ...resume.serialize(), ...deliveryDoor('bakery') });
+  route.interact();
+  expect(route.snapshot()).toMatchObject({ carrying:11, split:0, stop:{id:'fish-market'} });
+});
+
+it('reserves parked cargo from staff and rejects remote mounting', () => {
+  const game = createCourierShift(deliveryDoor, { ...van, employees: 5, x: 10 });
+  game.interact();
+  game.park(0);
+  const remote = createCourierShift(deliveryDoor, { ...game.serialize(), x: 22, z: 7 });
+  remote.tick(60000);
+  remote.park(0);
+  expect(remote.snapshot()).toMatchObject({parked:{ count:21 }, carrying:0, delivered:3});
+});
+
+it('charges for training once per rank and carries bonuses through a reload', () => {
+  const game = createCourierShift(deliveryDoor, { ...van, x:10 });
+  expect(game.train(2)).toBe(true);
+  expect(game.train(9)).toBe(false);
+  expect(createCourierShift(deliveryDoor, game.serialize()).snapshot()).toMatchObject({cash:450,pickupRadius:8});
+});

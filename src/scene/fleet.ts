@@ -12,6 +12,9 @@
  *
  * The selected gear's vehicle is pulled forward out of its bay and parked in
  * the ready position; the rest stay in the bays as the visible upgrade line-up.
+ * A gear can also be dispatched out of the garage: when the update callback is
+ * handed a parked destination, that model leaves its bay and sits on the ground
+ * at the destination, with its parcel load shown once it carries boxes.
  * When employees are hired (`employees > 0`) an equal number of courier bikes
  * appear on a closed depot -> market-square -> depot loop. Everything is built
  * from `PrimitiveFactory` primitives so all geometries and materials land in
@@ -29,7 +32,26 @@ import { terrainHeight } from './terrain';
 import { damp, shortestAngle, TAU } from './utils';
 import { buildCargoBikeModel } from './vehicle-models';
 
-export type FleetUpdate = (timeSeconds: number, gear: number, employees: number) => void;
+/**
+ * A gear-driven vehicle dispatched out of the garage onto the map. `yaw` is a
+ * world heading: 0 faces north (-Z) and PI / 2 faces east (+X). `count` is the
+ * parcel load; the vehicle's cargo boxes are shown while it is above zero.
+ */
+export interface FleetParked {
+  readonly x: number;
+  readonly z: number;
+  readonly yaw: number;
+  readonly count: number;
+  /** Gear index (0..6) taken out of its bay and parked at this destination. */
+  readonly gear: number;
+}
+
+export type FleetUpdate = (
+  timeSeconds: number,
+  gear: number,
+  employees: number,
+  parked?: FleetParked,
+) => void;
 
 type PartOptions = StandardMaterialOptions & MeshFlags;
 type Point3 = readonly [number, number, number];
@@ -42,6 +64,11 @@ interface Point2 {
 interface WheelSpin {
   readonly group: THREE.Group;
   readonly radius: number;
+}
+
+/** The parcel stack a gear carries while it is dispatched out on a job. */
+interface CargoLoad {
+  readonly group: THREE.Group;
 }
 
 interface FleetVehicle {
@@ -114,6 +141,18 @@ const TAIL_LAMP = 0xd8452f;
 const PARCEL = 0xe8d3a3;
 const TWINE = 0xa8743e;
 const TIMBER = 0x8a6136;
+
+/** Local deck position of each gear's cargo load (models are +Z-forward). */
+const CARGO_ANCHORS: readonly Point3[] = [
+  [0, 1.6, 0.62], // 0 hands courier: resting on the held parcel
+  [0, 2.42, -0.4], // 1 pack courier: above the backpack roll
+  [0, 1.6, -0.06], // 2 trolley: on the parcel stack
+  [0, 2.02, -0.92], // 3 cargo bike: on the rear crate parcel
+  [0, 1.67, -0.84], // 4 scooter: above the cargo box
+  [0, 2.46, -0.7], // 5 van: roof rack
+  [0, 3.17, -1.0], // 6 truck: cargo roof rack
+];
+const CARGO_SIZES: readonly number[] = [0.34, 0.34, 0.32, 0.28, 0.28, 0.44, 0.5];
 
 const RIDER_VESTS: readonly number[] = [0xeab642, 0xe97f39, 0x35d8c8, 0x6fb6e8, 0xd8452f];
 
@@ -230,6 +269,31 @@ function buildWheel(
   }
 
   return { group, radius };
+}
+
+/**
+ * Builds the strapped parcel stack a gear carries while parked on a delivery.
+ * Every gear gets its own so the stack sits on the right deck, and the update
+ * callback reveals only the dispatched vehicle's load.
+ */
+function buildCargoLoad(factory: PrimitiveFactory, gear: number): CargoLoad {
+  const group = new THREE.Group();
+  group.name = `fleet-cargo-${gear}`;
+  group.visible = false;
+  group.position.set(...CARGO_ANCHORS[gear]!);
+
+  const size = CARGO_SIZES[gear]!;
+  addBox(group, factory, size, size * 0.78, size * 0.86, PARCEL, -size * 0.5, 0, 0);
+  addBox(group, factory, size, size * 0.78, size * 0.86, 0xd9c49a, size * 0.5, 0, 0);
+  addBox(group, factory, size * 0.82, size * 0.7, size * 0.74, PARCEL, 0, size * 0.78, 0);
+  for (const strap of [-1, 0, 1]) {
+    addBox(group, factory, size * 2.06, 0.035, 0.05, TWINE, 0, size * 0.39, strap * size * 0.27, {
+      castShadow: false,
+      receiveShadow: false,
+    });
+  }
+
+  return { group };
 }
 
 /**
@@ -560,6 +624,45 @@ function buildVan(factory: PrimitiveFactory): FleetVehicle {
   addBox(group, factory, 0.5, 0.12, 0.03, 0xf0e8d4, 0, 0.58, -2.24);
   addBox(group, factory, 0.52, 0.08, 0.55, paintShade, 0, 2.2, -0.7);
 
+  // Upgraded van: roof rack, door seams, marker lamps and a bright nose.
+  for (const side of [-1, 1]) {
+    addBox(group, factory, 0.06, 0.06, 2.35, trimColor, side * 0.66, 2.23, -0.65);
+    addBox(group, factory, 0.05, 0.18, 0.18, trimColor, side * 0.66, 2.13, -1.55);
+    addBox(group, factory, 0.05, 0.18, 0.18, trimColor, side * 0.66, 2.13, 0.25);
+    addBox(group, factory, 0.04, 0.9, 0.05, 0x5a5f61, side * 0.922, 1.25, 0.08);
+    addBox(group, factory, 0.04, 0.9, 0.05, 0x5a5f61, side * 0.922, 1.25, -1.54);
+    addBox(group, factory, 0.05, 0.06, 0.22, trimColor, side * 0.93, 1.12, -0.86);
+    addBox(group, factory, 0.03, 0.1, 0.14, 0xffb44d, side * 0.9, 1.42, 1.72);
+    addBox(group, factory, 0.32, 0.24, 0.03, 0x2f3437, side * 0.8, 0.2, 1.7);
+    addBox(group, factory, 0.05, 0.16, 0.04, 0x5a5f61, side * 0.86, 1.9, -2.23, {
+      castShadow: false,
+      receiveShadow: false,
+    });
+    addBox(group, factory, 0.05, 0.16, 0.04, 0x5a5f61, side * 0.86, 0.82, -2.23, {
+      castShadow: false,
+      receiveShadow: false,
+    });
+  }
+  for (let bar = 0; bar < 3; bar += 1) {
+    addBox(group, factory, 1.42, 0.06, 0.06, trimColor, 0, 2.26, -1.5 + bar * 0.85);
+  }
+  for (const x of [-0.58, 0, 0.58]) {
+    addBox(group, factory, 0.2, 0.07, 0.05, 0xffb44d, x, 2.0, 2.02, {
+      castShadow: false,
+      receiveShadow: false,
+    });
+  }
+  addBox(group, factory, 1.5, 0.05, 0.06, STEEL, 0, 0.36, 2.32);
+  for (const side of [-1, 1]) {
+    addCylinder(group, factory, 0.08, 0.06, 10, HEADLAMP, side * 0.55, 0.6, 2.32, 'z', {
+      roughness: 0.4,
+      emissive: 0xffb45c,
+      emissiveIntensity: 1.1,
+    });
+  }
+  addBox(group, factory, 1.16, 0.08, 0.34, trimColor, 0, 0.33, -2.34);
+  addBox(group, factory, 0.42, 0.13, 0.05, 0xf0e8d4, 0, 0.47, 2.335);
+
   return { group, wheels, wheelRadius: 0.33, tilts: true };
 }
 
@@ -660,6 +763,36 @@ function buildTruck(factory: PrimitiveFactory): FleetVehicle {
     castShadow: false,
     receiveShadow: false,
   });
+
+  // Upgraded truck: cargo roof rack, body ribs, marker lamps and rear hardware.
+  for (const side of [-1, 1]) {
+    addBox(group, factory, 0.06, 0.06, 2.9, trimColor, side * 0.82, 2.9, -1.0);
+    for (let rib = 0; rib < 5; rib += 1) {
+      addBox(group, factory, 0.04, 1.8, 0.06, 0xc4bda9, side * 0.99, 1.8, -2.35 + rib * 0.72);
+    }
+    addBox(group, factory, 0.06, 0.1, 2.6, STEEL, side * 0.9, 0.36, -1.4);
+    addBox(group, factory, 0.34, 0.3, 0.03, 0x2f3437, side * 0.78, 0.2, -2.42);
+    addBox(group, factory, 0.16, 0.08, 0.04, 0xffb44d, side * 0.82, 0.5, 2.62);
+    addBox(group, factory, 0.05, 0.18, 0.05, 0x5a5f61, side * 0.9, 2.15, -2.6, {
+      castShadow: false,
+      receiveShadow: false,
+    });
+    addBox(group, factory, 0.05, 0.18, 0.05, 0x5a5f61, side * 0.9, 1.0, -2.6, {
+      castShadow: false,
+      receiveShadow: false,
+    });
+  }
+  for (let bar = 0; bar < 3; bar += 1) {
+    addBox(group, factory, 1.7, 0.06, 0.06, trimColor, 0, 2.94, -2.1 + bar * 1.05);
+  }
+  addBox(group, factory, 0.44, 0.12, 0.04, 0xe8e2d4, 0, 0.47, 2.62);
+  for (const x of [-0.5, 0, 0.5]) {
+    addBox(group, factory, 0.18, 0.07, 0.05, 0xffb44d, x, 2.26, 2.33, {
+      castShadow: false,
+      receiveShadow: false,
+    });
+  }
+  addBox(group, factory, 0.5, 0.07, 0.05, 0x2f3437, 0, 0.92, -2.64);
 
   return { group, wheels, wheelRadius: 0.4, tilts: true };
 }
@@ -930,6 +1063,16 @@ function parkingPitch(x: number, z: number): number {
   return -Math.atan2(ahead - behind, GROUND_SAMPLE * 2);
 }
 
+/** Pitch around X that follows the hill along a world yaw (0 = north/-Z). */
+function headingPitch(x: number, z: number, yaw: number): number {
+  const aheadX = Math.sin(yaw) * GROUND_SAMPLE;
+  const aheadZ = -Math.cos(yaw) * GROUND_SAMPLE;
+  return -Math.atan2(
+    terrainHeight(x + aheadX, z + aheadZ) - terrainHeight(x - aheadX, z - aheadZ),
+    GROUND_SAMPLE * 2,
+  );
+}
+
 function clampInteger(value: number, maximum: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.min(maximum, Math.max(0, Math.floor(value)));
@@ -940,6 +1083,8 @@ function clampInteger(value: number, maximum: number): number {
  * per-frame driver. `gear` selects the ready vehicle (0 hands, 1 pack,
  * 2 trolley, 3 bike, 4 scooter, 5 van, 6 truck) and `employees` drives the
  * number of bikes riding the depot/town loop.
+ * The optional `parked` destination pulls that gear out of the garage row and
+ * places it on the ground at `x`/`z` facing `yaw`, cargo shown when loaded.
  */
 export function buildFleet(scene: THREE.Scene, factory: PrimitiveFactory): FleetUpdate {
   const root = new THREE.Group();
@@ -957,6 +1102,12 @@ export function buildFleet(scene: THREE.Scene, factory: PrimitiveFactory): Fleet
   ];
   for (const vehicle of vehicles) root.add(vehicle.group);
 
+  const cargoLoads = vehicles.map((vehicle, index) => {
+    const cargo = buildCargoLoad(factory, index);
+    vehicle.group.add(cargo.group);
+    return cargo;
+  });
+
   const riders = RIDER_VESTS.map((vest) => buildCourierBike(factory, vest));
   for (const rider of riders) {
     rider.group.visible = false;
@@ -973,7 +1124,7 @@ export function buildFleet(scene: THREE.Scene, factory: PrimitiveFactory): Fleet
   let lastTime = 0;
   let initialised = false;
 
-  return (timeSeconds: number, gear: number, employees: number): void => {
+  return (timeSeconds: number, gear: number, employees: number, parked?: FleetParked): void => {
     const time = Number.isFinite(timeSeconds) ? timeSeconds : lastTime;
     const gap = initialised ? time - lastTime : 0;
     const snap = !initialised || gap > SNAP_GAP_SECONDS;
@@ -982,9 +1133,20 @@ export function buildFleet(scene: THREE.Scene, factory: PrimitiveFactory): Fleet
     lastTime = time;
 
     const selected = clampInteger(gear, GEAR_COUNT - 1);
+    const dispatched =
+      parked !== undefined && Number.isFinite(parked.gear)
+        ? clampInteger(parked.gear, GEAR_COUNT - 1)
+        : -1;
+    const loaded = parked !== undefined && parked.count > 0;
+    const parkX = parked !== undefined && Number.isFinite(parked.x) ? parked.x : 0;
+    const parkZ = parked !== undefined && Number.isFinite(parked.z) ? parked.z : 0;
+    const parkYaw = parked !== undefined && Number.isFinite(parked.yaw) ? parked.yaw : 0;
+
     for (let index = 0; index < vehicles.length; index += 1) {
       const vehicle = vehicles[index]!;
-      const targetZ = ROW_Z + (index === selected ? READY_PULL : 0);
+      const isParked = index === dispatched;
+      // A dispatched vehicle is away, so it never takes the garage ready slot.
+      const targetZ = ROW_Z + (index === selected && !isParked ? READY_PULL : 0);
       const previousZ = parkedZ[index]!;
       parkedZ[index] = snap ? targetZ : damp(previousZ, targetZ, PARK_DAMPING, delta);
       const travelled = Math.abs(parkedZ[index]! - previousZ);
@@ -992,12 +1154,22 @@ export function buildFleet(scene: THREE.Scene, factory: PrimitiveFactory): Fleet
         wheelAngle[index] = (wheelAngle[index]! + travelled / vehicle.wheelRadius) % TAU;
       }
 
-      const x = BAY_X[index]!;
-      const z = parkedZ[index]!;
-      vehicle.group.visible = SHOW_FLEET_LINEUP || index === selected;
-      vehicle.group.position.set(x, terrainHeight(x, z), z);
-      vehicle.group.rotation.set(vehicle.tilts ? parkingPitch(x, z) : 0, 0, 0);
-      for (const wheel of vehicle.wheels) wheel.group.rotation.x = wheelAngle[index]!;
+      vehicle.group.visible = isParked || SHOW_FLEET_LINEUP || index === selected;
+      if (isParked) {
+        // Sit on the ground at the destination, nose along the world yaw. The
+        // models are authored +Z-forward and yaw 0 faces north (-Z).
+        vehicle.group.rotation.order = 'YXZ';
+        vehicle.group.position.set(parkX, terrainHeight(parkX, parkZ), parkZ);
+        vehicle.group.rotation.set(headingPitch(parkX, parkZ, parkYaw), Math.PI - parkYaw, 0);
+        for (const wheel of vehicle.wheels) wheel.group.rotation.x = 0;
+      } else {
+        const x = BAY_X[index]!;
+        const z = parkedZ[index]!;
+        vehicle.group.position.set(x, terrainHeight(x, z), z);
+        vehicle.group.rotation.set(vehicle.tilts ? parkingPitch(x, z) : 0, 0, 0);
+        for (const wheel of vehicle.wheels) wheel.group.rotation.x = wheelAngle[index]!;
+      }
+      cargoLoads[index]!.group.visible = isParked && loaded;
     }
 
     const hired = clampInteger(employees, MAX_EMPLOYEES);

@@ -1,4 +1,5 @@
 import type { createCourierShift } from './simulation/courier-shift';
+import { talents } from './simulation/talents';
 import { sorting } from './simulation/campaign';
 
 export function createShop(game: ReturnType<typeof createCourierShift>, changed: () => void) {
@@ -62,6 +63,21 @@ export function createShop(game: ReturnType<typeof createCourierShift>, changed:
       heading.textContent = title;
       list.append(heading);
     }
+    const training = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = 'Advanced training · ' + state.ranks.reduce((n, v) => n + v, 0) + '/30';
+    training.append(summary);
+    talents(state.ranks).forEach((offer, i) => {
+      const button = document.createElement('button');
+      button.textContent = offer.name + ' · ' + offer.description + (offer.available ? ' ' + offer.price + ' cr' : '');
+      button.disabled = !offer.available || offer.price > state.cash;
+      button.onclick = () => {
+        if (game.train(i)) changed();
+        draw();
+        dialog.querySelector('details')!.open = true;
+      };
+      training.append(button);
+    });
     if (state.next) section('Equipment');
     if (state.next) offer('gear', state.next.name + ' · ' + state.next.capacity + ' per load');
     section('Courier skills');
@@ -69,6 +85,7 @@ export function createShop(game: ReturnType<typeof createCourierShift>, changed:
     offer('strength', 'Strength · more per load');
     offer('handling', 'Quick hands · faster stacking');
     offer('boost', 'Speed · travel 12% faster');
+    list.append(training);
     section('Staff and sorting');
     offer('employee', 'Hire a courier');
     if (state.employees) {

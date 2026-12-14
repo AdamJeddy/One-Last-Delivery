@@ -28,7 +28,8 @@ import { batchScenery } from './static-batches';
 import { buildExpansion } from './expansion';
 import { buildLife } from './life';
 import { buildEquipment } from './equipment';
-import { buildFleet } from './fleet';
+import { buildWeather } from './weather';
+import { buildFleet, type FleetParked } from './fleet';
 import { buildWarehouse } from './warehouse';
 import { PARCEL_STOPS } from '../simulation/parcel-shift';
 import type { GameSnapshot, RouteView, Vec3, VehicleKind } from '../shared/contract';
@@ -78,6 +79,7 @@ interface ParcelSceneView {
   speed?: number;
   count?: number;
   gear?: number;
+  parked?: FleetParked;
   employees?: number;
   level?: number;
 }
@@ -381,6 +383,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     buildStreets(scene, factory);
     batchScenery(scene, [depotBuilding, ...scene.children.slice(townStart)], bag);
   }
+  const weather = firstPerson && buildWeather(scene, factory);
   const daylight = firstPerson && buildDaylight(scene);
   const staticRoots = new Set(scene.children.filter(child => child !== camera));
   const markers: ChapterMarkerLayer = buildChapterMarkers(
@@ -614,12 +617,13 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
       }
     }
     if (firstPerson && parcelView) {
+      if (weather && eye) weather(elapsedSeconds, eye.x, eye.z);
       if (daylight) daylight(elapsedSeconds);
       const placed = parcelView.loose;
       if (looseParcel) looseParcel(placed?.x ?? 0, placed?.z ?? 0, placed?.count ?? 0, parcelView.kind ?? '', parcelView.address ?? '');
       if (life) life(elapsedSeconds);
       if (equipment) equipment(parcelView.gear ?? 0, parcelView.count ?? 0, parcelView.speed ?? 0, elapsedSeconds, parcelView.handling);
-      if (fleet) fleet(elapsedSeconds, parcelView.gear ?? 0, parcelView.employees ?? 0);
+      if (fleet) fleet(elapsedSeconds, parcelView.gear ?? 0, parcelView.employees ?? 0, parcelView.parked);
       if (warehouse) warehouse(elapsedSeconds, parcelView.level ?? 0, parcelView.stock);
     }
     renderer.render(scene, camera);

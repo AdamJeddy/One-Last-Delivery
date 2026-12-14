@@ -3,6 +3,7 @@ import { deliveryDoor } from './scene/chapter-markers';
 import { CHAPTER_ANCHORS } from './shared/first-lift';
 import { createCourierShift } from './simulation/courier-shift';
 import { courierRoute, streetAim } from './shared/neighbourhood';
+import { installSaveTools } from './save-tools';
 import { createSettings } from './courier-settings';
 import { createCourierAudio } from './courier-audio';
 import { createShop } from './courier-shop';
@@ -38,6 +39,9 @@ mount.innerHTML = `
     <button id="sort" hidden>Sort load</button>
     <button id="toss"  hidden>Throw</button>
     <button id="courier-single"  type="button" hidden></button>
+    <button id="round" hidden>Two stops</button>
+    <button id="park" hidden>Park</button>
+    <button id="transfer" hidden>Unload</button>
     <button id="put-down" hidden>Set down</button>
     <button id="courier-return" type="button" hidden></button>
     <button id="courier-upgrade"  type="button" hidden></button>
@@ -75,6 +79,26 @@ const destination = mount.querySelector<HTMLElement>('#courier-destination')!;
 const load = mount.querySelector<HTMLElement>('#courier-load')!;
 const interact = mount.querySelector<HTMLButtonElement>('#courier-interact')!;
 const single = mount.querySelector<HTMLButtonElement>('#courier-single')!;
+const park = mount.querySelector<HTMLButtonElement>('#park')!;
+const transfer = mount.querySelector<HTMLButtonElement>('#transfer')!;
+const round = mount.querySelector<HTMLButtonElement>('#round')!;
+function changeRide(action: 'park' | 'transfer' | 'plan') {
+  if (flight) return;
+  const before = game.snapshot();
+  stopMotion();
+  receiptUntil = 0;
+  if (action === 'park') {
+    game.park(yaw);
+    const after = game.snapshot();
+    if (before.parked && !after.parked) yaw = before.parked.yaw;
+    if (after.parked && !before.parked) yaw = Math.atan2(after.parked.x - after.x, after.z - after.parked.z);
+  } else game[action]();
+  save();
+  render(0);
+}
+park.onclick = () => changeRide('park');
+transfer.onclick = () => changeRide('transfer');
+round.onclick = () => changeRide('plan');
 const putDown = mount.querySelector<HTMLButtonElement>('#put-down')!;
 function setDown() {
   if (!game.snapshot().carrying || flight) return;
@@ -110,6 +134,9 @@ const ending = mount.querySelector<HTMLElement>('.ending')!;
 const stats = mount.querySelector<HTMLElement>('#ending-stats')!;
 const map = mount.querySelector<HTMLCanvasElement>('#radar')!.getContext('2d')!;
 let restarting = false;
+const pausePanel = document.querySelector<HTMLDialogElement>('.courier-settings')!;
+installSaveTools(pausePanel, SAVE_KEY, () => { restarting = true; });
+new MutationObserver(() => { if (pausePanel.open) { document.exitPointerLock?.(); save(); } }).observe(pausePanel, {attributes:true, attributeFilter:['open']});
 mount.querySelector('#again')!.addEventListener('click', () => {
   restarting = true;
   writeSave({});
@@ -215,6 +242,9 @@ document.addEventListener('keydown', (event) => {
     event.preventDefault();
     if (!toss.hidden) takeAction(true, true);
   }
+  if (!event.repeat && event.code === 'KeyV' && !park.hidden) changeRide('park');
+  if (!event.repeat && event.code === 'KeyX' && !transfer.hidden) changeRide('transfer');
+  if (!event.repeat && event.code === 'KeyB' && !round.hidden) changeRide('plan');
   if (!event.repeat && event.code === 'KeyG') setDown();
   if (!event.repeat && event.code === 'KeyT') sortLoad();
   if (!event.repeat && event.code === 'KeyF') {
@@ -285,9 +315,16 @@ const streets = ROUNDS.map(stop => {
 let returnStreet = streets.find(s => Math.hypot(s.door.x - atStart.x, s.door.z - atStart.z) <= 6);
 function render(delta: number): void {
   const state = game.snapshot();
-  runButton.hidden = state.gearIndex >= 2;
+  const parked = state.parked;
+  park.hidden = !started || state.gearIndex < 2 || !!state.loose || (!!parked && !state.beside) || state.complete;
+  text(park, (parked ? 'Mount' : 'Park') + (touch.matches ? '' : ' [V]'));
+  transfer.hidden = !started || !state.beside || !!state.loose || (!state.carrying && !parked?.count);
+  text(transfer, (state.carrying ? 'Stow' : 'Unload') + (touch.matches ? '' : ' [X]'));
+  round.hidden = !started || !state.atShop || state.capacity < 2 || state.atWarehouse;
+  text(round, touch.matches ? 'Two stops' : 'Two stops [B]');
+  runButton.hidden = state.activeGear >= 2;
   const distance = Math.hypot(state.target.x - state.x, state.target.z - state.z);
-  if (state.atShop || state.loose) returnStreet = undefined;
+  if (state.atShop || state.loose || parked) returnStreet = undefined;
   const path = state.carrying ? streets.find(s => s.stop.id === state.stop.id)?.out : returnStreet?.back;
   const aim = path && distance > 6 ? streetAim(path, state) : state.target;
   const direction = Math.atan2(aim.x - state.x, state.z - aim.z);
@@ -329,6 +366,7 @@ function render(delta: number): void {
     }
     map.fillStyle = '#65eae2';
     map.fillRect((14 - state.x) * 3 - 6, (-6 - state.z) * 3 - 6, 12, 12);
+    if (parked) dot(parked.x, parked.z, 8, '#f28d62');
     dot(5.3,6.75,7,'#6cd2c5');
     dot(state.target.x,state.target.z,10,'#ffc764');
     map.restore();
@@ -340,13 +378,14 @@ function render(delta: number): void {
     map.fill();
   }
   text(destination, state.complete ? 'Every parcel delivered' :
-    `${state.carrying ? state.stop.name : state.loose ? 'Your load' : 'Depot parcel pile'} · ${Math.max(0, Math.round(distance))} m`);
+    `${state.carrying ? state.stop.name : state.loose ? 'Your load' : parked ? state.gear.name : 'Depot parcel pile'} · ${Math.max(0, Math.round(distance))} m`);
   text(load, state.complete ? 'Shift complete' : state.carrying
     ? `${state.carrying} × ${state.kind} · ${state.kind === 'Express' ? Math.max(0, Math.ceil(15 - state.timer / 1000)) + 's bonus' : state.gear.name}`
     : state.canUpgrade && state.next ? `${state.next.name} unlocked` : state.gear.name);
   putDown.hidden = !started || !state.carrying || !!flight;
   text(putDown, touch.matches ? 'Set down' : 'Set down [G]');
-  const quantity = state.carrying || state.capacity;
+  if (parked) text(load, state.carrying + ' held · ' + parked.count + ' in ' + state.gear.name);
+  const quantity = Math.min(state.split || Infinity, state.carrying || state.capacity);
   const parcels = quantity === 1 ? '1 parcel' : quantity + ' parcels';
   const action = state.canTopUp ? 'Add' : state.carrying ? 'Drop off' : 'Pick up';
   const key = touch.matches ? 'Tap' : 'Press E';
@@ -371,7 +410,7 @@ function render(delta: number): void {
   text(unload, 'Return load' + (touch.matches ? '' : ' [R]'));
   if (state.canReturn) hint = state.canTopUp
     ? 'Room for ' + (state.capacity - state.carrying) + ' more · ' + state.stop.name
-    : state.delivered < 3 && state.gearIndex < 2 ? (touch.matches ? 'Hold Run to sprint' : 'Hold Shift to sprint') : '';
+    : state.delivered < 3 && state.activeGear < 2 ? (touch.matches ? 'Hold Run to sprint' : 'Hold Shift to sprint') : '';
   if (!state.carrying && !state.complete && !state.nearby && state.delivered > 0 && state.delivered < 4 && distance > 12) {
     hint = state.cash >= 30 ? 'Backpack ready · Open the shop at the depot' : 'Return to the depot · ' + (30 - state.cash) + ' cr to your backpack';
   }
@@ -384,6 +423,11 @@ function render(delta: number): void {
     hint = state.sorted ? 'Sorted · Pick up at the depot for +5 cr per parcel' : 'Sort your next load for 15 cr and a delivery bonus';
   }
   if (!state.carrying && state.delivered === PARCEL_TOTAL - 1) hint = 'One sealed parcel remains. Take it to Island Light yourself.';
+  if (state.split && state.carrying && !state.nearby) hint = 'First stop · ' + state.split + ' for ' + state.stop.name + ' · +20%';
+  if (parked) {
+    sort.hidden = true;
+    if (!state.carrying) hint = state.beside ? (parked.count ? 'Unload parcels or mount to drive' : 'Mount to continue') : 'Return to your ' + state.gear.name;
+  }
   if (state.loose) {
     hint = performance.now() < receiptUntil ? receipt : state.nearby ? (touch.matches ? 'Tap Recover' : 'Press E') + ' to collect your load' : 'Return to your load · ' + state.stop.name;
     single.hidden = sort.hidden = true;
@@ -396,7 +440,7 @@ function render(delta: number): void {
   upgrade.hidden = !state.atShop || !started;
   text(upgrade, touch.matches ? 'Depot shop' : 'Depot shop [Q]');
 
-  const vehicle = state.gearIndex >= 3 ? 'bike' as const : 'handcart' as const;
+  const vehicle = state.activeGear >= 3 ? 'bike' as const : 'handcart' as const;
   const routeId = state.carrying && distance > 3 ? state.stop.id : '';
   if (routeId !== guideId) {
     guideId = routeId;
@@ -411,7 +455,7 @@ function render(delta: number): void {
         legs: [leg] }];
     }
   }
-  if (started) audio.update(state.speed, state.gearIndex, settings.volume);
+  if (started) audio.update(state.speed, state.activeGear, settings.volume);
   const mapView: ChapterMapSnapshot = {
     stage: state.complete ? 'complete' : 'market',
     orders: state.carrying && !('x' in state.stop) ? [{
@@ -435,9 +479,9 @@ function render(delta: number): void {
   scene.update(mapView, delta, {
     handling: state.handling, loose: flight ? null : state.loose, kind: state.kind, address: state.stop.name,
     flight,
-    gear: state.gearIndex, count: state.carrying, speed: state.speed,
+    parked: parked ?? undefined, gear: state.activeGear, count: state.carrying, speed: state.speed,
     employees: state.employees, level: state.level,
-    fov: settings.fov, delivered: state.delivered, walking: state.gear.name === 'On foot', stock: state.stock / PARCEL_TOTAL,
+    fov: settings.fov, delivered: state.delivered, walking: state.activeGear === 0, stock: state.stock / PARCEL_TOTAL,
     carrying: state.carrying > 0, eye: { x: state.x, z: state.z, yaw, pitch },
   });
 }
@@ -473,11 +517,12 @@ function frame(now: number): void {
       pitch = Math.min(1.22, Math.max(-1.22, pitch + (Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'))) * s));
       const forward = Number(keys.has('KeyW') || keys.has('Run')) - Number(keys.has('KeyS'));
       const right = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
-      if (game.snapshot().gearIndex >= 3) {
+      if (game.snapshot().activeGear >= 3) {
         east = south = 0;
-        const acceleration = forward ? 2.6 : 4;
+        const ride = game.snapshot().activeGear;
+        const acceleration = forward * velocity < 0 ? 5 : forward ? [0,0,0,2.8,3.2,1.65,1.2][ride] : 4;
         velocity += Math.max(-s * acceleration, Math.min(s * acceleration, forward - velocity));
-        yaw += right * s * 2.2 * (velocity < 0 ? -1 : 1);
+        yaw += right * s * (ride >= 5 ? 1.85 : 2.55) * (velocity < 0 ? -1 : 1);
         game.move(Math.sin(yaw) * velocity, -Math.cos(yaw) * velocity, s);
       } else {
         velocity = 0;
