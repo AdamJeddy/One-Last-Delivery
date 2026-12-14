@@ -35,6 +35,7 @@
  * a slow steering wave keeps the handlebars and wheel feeling alive.
  */
 
+import { parcelPaint } from './loose-parcel';
 import * as THREE from 'three';
 import type { PrimitiveFactory } from './primitives';
 import { damp } from './utils';
@@ -943,7 +944,7 @@ function buildTruckGear(factory: PrimitiveFactory, kit: GaugeKit): GearVisual {
 export function buildEquipment(
   camera: THREE.PerspectiveCamera,
   factory: PrimitiveFactory,
-): (gear: number, count: number, speed: number, timeSeconds: number, handling?: number) => void {
+): (gear: number, count: number, speed: number, timeSeconds: number, handling?: number, finish?: string) => void {
   // Parcels and wrists sit ~0.5 m from the eye; a 0.05 near plane keeps them
   // clipping-free even at portrait field-of-view.
   camera.near = 0.05;
@@ -978,6 +979,16 @@ export function buildEquipment(
 
   const cargo = buildParcelStack(factory);
   root.add(cargo.group);
+  const parcels = cargo.boxes.map(({root}) => {
+    const [body, tape, band] = root.children as THREE.Mesh[];
+    const original = [body.material, tape.material, band.material];
+    const seal = factory.cylinder(.022,.022,.009,10,0x991912,NO_SHADOWS);
+    seal.position.y = tape.position.y+.009;
+    seal.visible = false;
+    root.add(seal);
+    return {body,tape,band,seal,original};
+  });
+  let lastFinish = '';
 
   const leftSleeve = buildSleeve(factory);
   const rightSleeve = buildSleeve(factory);
@@ -1052,7 +1063,17 @@ export function buildEquipment(
     sleeve.quaternion.setFromUnitVectors(WORLD_UP, tmpArm.normalize());
   };
 
-  return (gear, count, speed, timeSeconds, handling = 0): void => {
+  return (gear, count, speed, timeSeconds, handling = 0, finish = ''): void => {
+    if (finish !== lastFinish) {
+      lastFinish = finish;
+      const palette = parcelPaint(finish);
+      for (const {body,tape,band,seal,original} of parcels) {
+        body.material = finish ? factory.standard(palette.body,{metalness:palette.metalness}) : original[0];
+        tape.material = finish ? factory.standard(palette.tape) : original[1];
+        band.material = finish ? tape.material : original[2];
+        seal.visible = finish === 'Last parcel';
+      }
+    }
     const gearIndex = Number.isFinite(gear)
       ? THREE.MathUtils.clamp(Math.floor(gear), 0, GEAR_COUNT - 1)
       : 0;

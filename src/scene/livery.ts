@@ -12,9 +12,27 @@ export function brandFleet(scene: THREE.Scene, factory: PrimitiveFactory, bag: D
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   const paint = bag.add(new THREE.MeshStandardMaterial({ map, roughness: .52, emissiveMap: map, emissive: 0x555555 }));
+  const rear: THREE.Object3D[] = [];
   for (const truck of [false, true]) {
     const vehicle = scene.getObjectByName(truck ? 'fleet-truck' : 'fleet-van');
     if (!vehicle) continue;
+    const trim = new THREE.Group();
+    vehicle.add(trim);
+    rear.push(trim);
+    const z = truck ? -2.647 : -2.244;
+    const height = truck ? 1.48 : .94;
+    for (const side of [-1,1]) {
+      const band = factory.box(truck ? .9 : .82,.17,.018,0xae352b);
+      band.position.set(side*(truck ? .46 : .43),height,z);
+      trim.add(band);
+      const reflector = factory.box(.13,.065,.023,0xffcb74);
+      reflector.position.set(side*.73,height,z-.014);
+      trim.add(reflector);
+    }
+    const badge = factory.plane(.72,.27,paint,{castShadow:false});
+    badge.rotation.y = Math.PI;
+    badge.position.set(-.43,height+.43,z-.015);
+    trim.add(badge);
     for (const side of [-1,1]) {
       const decal = factory.plane(2.88, 1.08, paint, {castShadow:false});
       decal.position.set(side * (truck ? 1.015 : .951), truck ? 1.95 : 1.44, truck ? -1 : -.7);
@@ -23,10 +41,25 @@ export function brandFleet(scene: THREE.Scene, factory: PrimitiveFactory, bag: D
     }
   }
   let previous = '';
-  return (company: string, theme: number) => {
-    const key = company + '/' + theme;
+  return (company: string, theme: number, retro = false) => {
+    const key = company + '/' + theme + '/' + retro;
     if (key === previous) return;
     previous = key;
+    for (const group of rear) group.visible = retro;
+    if (retro) {
+      const red = ['#b2362c','#245075','#5d3150'][theme] ?? '#b2362c';
+      c.fillStyle = '#e6d6b6';
+      c.fillRect(0,0,1024,384);
+      c.fillStyle = red;
+      c.fillRect(0,286,1024,70);
+      c.font = 'bold 136px Georgia';
+      c.fillText(company.toUpperCase(),50,172,930);
+      c.fillStyle = '#382e2b';
+      c.font = 'bold 44px Georgia';
+      c.fillText('H A R B O U R    •    P A R C E L S',54,242,920);
+      map.needsUpdate = true;
+      return;
+    }
     const [ink, amber] = palettes[theme] ?? palettes[0];
     c.fillStyle = ink;
     c.fillRect(0,0,1024,384);

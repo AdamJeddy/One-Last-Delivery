@@ -54,6 +54,7 @@ export type LooseParcelUpdater = (
   count: number,
   kind: string,
   address: string,
+  retro?: boolean,
 ) => void;
 
 interface KindStyle {
@@ -209,6 +210,18 @@ const KIND_STYLES: readonly KindStyle[] = [
   },
 ];
 
+export function parcelPaint(kind: string) {
+  const style = KIND_STYLES.find(s => s.name === kind) ?? KIND_STYLES[0];
+  switch (kind) {
+    case 'Fragile': return {...style, body:0xb87946, tape:0xc53226};
+    case 'Express': return {...style, body:0xca9359, tape:0x2955a5};
+    case 'Heavy': return {...style, tape:0x494443};
+    case 'Mystery': return {...style, body:0x763e88, tape:0xc69358};
+    case 'Last parcel': return {...style, tape:0xb32923};
+    default: return style;
+  }
+}
+
 const DEFAULT_KIND = 'Standard';
 /** Visible parcels per pile; larger loads stay a small, readable stack. */
 const STACK_CAPACITY = 6;
@@ -303,6 +316,7 @@ export function buildLooseParcel(scene: THREE.Scene, factory: PrimitiveFactory):
     const style = KIND_STYLES[index]!;
     visuals.set(style.name, createKindVisual(factory, style));
   }
+  const retroVisuals = new Map(KIND_STYLES.map(s => [s.name,createKindVisual(factory,parcelPaint(s.name))]));
   const defaultVisual = visuals.get(DEFAULT_KIND)!;
   const paperMaterial = factory.standard(0xf6ecd8, { roughness: 0.92 });
 
@@ -414,14 +428,14 @@ export function buildLooseParcel(scene: THREE.Scene, factory: PrimitiveFactory):
   let lastKind = '\u0000';
   let layoutSeed = 0;
 
-  const update: LooseParcelUpdater = (x, z, count, kind, address) => {
+  const update: LooseParcelUpdater = (x, z, count, kind, address, retro) => {
     if (!(count > 0)) {
       root.visible = false;
       return;
     }
     root.visible = true;
 
-    const visual = visuals.get(kind) ?? defaultVisual;
+    const visual = (retro ? retroVisuals : visuals).get(kind) ?? defaultVisual;
 
     if (address !== lastAddress || kind !== lastKind) {
       lastAddress = address;

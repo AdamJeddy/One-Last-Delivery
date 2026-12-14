@@ -272,6 +272,10 @@ function buildPerson(
     0.12,
     0,
   );
+  // Flat painted eyes and cuffs retain their silhouette at street scale.
+  for (const side of [-1,1]) {
+    addAt(head,factory.box(.032,.054,.032,0x352827),side*.069,.13,.17);
+  }
   if (style.hat !== null) {
     addAt(head, factory.box(0.34, 0.11, 0.36, style.hat, { roughness: 0.9 }), 0, 0.28, 0);
     addAt(head, factory.box(0.3, 0.035, 0.14, style.hat, { roughness: 0.9 }), 0, 0.22, 0.24);
@@ -283,6 +287,7 @@ function buildPerson(
     const arm = new THREE.Group();
     arm.position.set(side * 0.4, 1.36, 0);
     addAt(arm, factory.box(0.15, 0.54, 0.18, style.coat, { roughness: 0.9 }), 0, -0.27, 0);
+    addAt(arm,factory.box(.145,.13,.15,style.skin),0,-.58,0);
     body.add(arm);
     return arm;
   };

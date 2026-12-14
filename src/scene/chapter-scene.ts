@@ -407,6 +407,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     stage.anisotropy,
     parcelStops ? new Set(parcelStops.map(({ id }) => id)) : undefined,
   );
+  if (firstPerson) prepareSurfaces(scene);
   const receipts = firstPerson ? parcelStops?.map(({ id }) => {
     const door = deliveryDoor(id);
     const parcel = factory.box(.56, .42, .46, 0xb47a45);
@@ -586,7 +587,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
         preview !== null
           ? routeViewFromLegs(preview.legs, `preview:${preview.id}`, preview.name)
           : null,
-        'preview',
+        'preview', parcelView?.retro,
       );
     }
     route.update(elapsedSeconds, deltaSeconds);
@@ -660,12 +661,12 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     }
     if (firstPerson && parcelView) {
       if (weather && eye) weather(elapsedSeconds, eye.x, eye.z);
-      if (daylight) daylight(elapsedSeconds + (parcelView.retro ? 285 : 0));
+      if (daylight) daylight(elapsedSeconds + (parcelView.retro ? 291 : 0));
       const placed = parcelView.loose;
-      if (looseParcel) looseParcel(placed?.x ?? 0, placed?.z ?? 0, placed?.count ?? 0, parcelView.kind ?? '', parcelView.address ?? '');
+      if (looseParcel) looseParcel(placed?.x ?? 0, placed?.z ?? 0, placed?.count ?? 0, parcelView.kind ?? '', parcelView.address ?? '', parcelView.retro);
       if (life) life(elapsedSeconds, riding ? eye : undefined, camera.position);
-      if (equipment) equipment(parcelView.gear ?? 0, parcelView.count ?? 0, parcelView.speed ?? 0, elapsedSeconds, parcelView.handling);
-      if (livery) livery(parcelView.company ?? 'Quay Post', parcelView.theme ?? 0);
+      if (equipment) equipment(parcelView.gear ?? 0, parcelView.count ?? 0, parcelView.speed ?? 0, elapsedSeconds, parcelView.handling, parcelView.retro ? parcelView.kind : '');
+      if (livery) livery(parcelView.company ?? 'Quay Post', parcelView.theme ?? 0, parcelView.retro);
       if (fleet) fleet(elapsedSeconds, parcelView.gear ?? 0, parcelView.employees ?? 0, riding && eye
         ? { ...eye, yaw: eye.heading, gear, count: parcelView.count ?? 0, riding: true }
         : parcelView.parked, parcelView.workPath, parcelView.workProgress);

@@ -491,7 +491,7 @@ function applyDaylight(bindings: SceneBindings, state: DaylightState): void {
 
 /** Lamp posts along the promenade, seaward of the waterfront road. */
 const LAMP_XS: readonly number[] = [-40, -30, -18, -8, 6, 12, 22, 32, 42];
-const LAMP_Z = 10.95;
+const LAMP_Z = 11.32;
 const LAMP_HEIGHT = 3.05;
 const LAMP_HALO_SIZE = 2.4;
 
@@ -564,7 +564,11 @@ function createNightLightRig(
   posts.castShadow = true;
   posts.receiveShadow = true;
 
-  const orbGeometry = new THREE.SphereGeometry(0.2, 10, 8);
+  const orbGeometry = new THREE.BoxGeometry(.32,.42,.32);
+  const cap = new THREE.InstancedMesh(new THREE.CylinderGeometry(.07,.36,.21,4),postMaterial,lampCount);
+  const base = new THREE.InstancedMesh(new THREE.BoxGeometry(.42,.09,.42),postMaterial,lampCount);
+  const ribs = new THREE.InstancedMesh(new THREE.BoxGeometry(.035,.46,.035),postMaterial,lampCount*4);
+  root.add(cap,base,ribs);
   const orbMaterial = new THREE.MeshBasicMaterial({ color: 0xffd79a, toneMapped: false });
   const orbs = new THREE.InstancedMesh(orbGeometry, orbMaterial, lampCount);
   orbs.name = 'daylight-lamp-orbs';
@@ -583,6 +587,10 @@ function createNightLightRig(
     const headY = ground + LAMP_HEIGHT - 0.03;
     matrix.makeTranslation(x, headY, LAMP_Z);
     orbs.setMatrixAt(index, matrix);
+    cap.setMatrixAt(index,matrix.makeRotationY(Math.PI/4).setPosition(x,headY+.31,LAMP_Z));
+    base.setMatrixAt(index,matrix.makeTranslation(x,headY-.24,LAMP_Z));
+    for(let i=0;i<4;i++) ribs.setMatrixAt(index*4+i,matrix.makeTranslation(
+      x+(i%2 ? .16 : -.16),headY,LAMP_Z+(i<2 ? .16 : -.16)));
 
     haloPositions[index * 3] = x;
     haloPositions[index * 3 + 1] = headY;
@@ -616,7 +624,8 @@ function createNightLightRig(
   const halos = new THREE.Points(haloGeometry, haloMaterial);
   halos.name = 'daylight-lamp-halos';
   halos.frustumCulled = false;
-  glowGroup.add(orbs, halos);
+  root.add(orbs);
+  glowGroup.add(halos);
 
   // One or two real pools of light, but only when the scene is not already
   // paying for a lot of point lights.
@@ -678,7 +687,7 @@ function createNightLightRig(
         // A shared, subtle breathing pulse; one sine for all lamps.
         const shimmer = 1 + Math.sin(seconds * 2.35) * 0.045;
         haloMaterial.opacity = lamps * 0.72 * shimmer;
-        orbMaterial.color.copy(ORB_BASE_COLOR).multiplyScalar(0.22 + 0.78 * lamps);
+        orbMaterial.color.copy(ORB_BASE_COLOR).multiplyScalar(0.76 + 0.44 * lamps);
         for (const light of poolLights) {
           light.intensity = POOL_LIGHT_BASE_INTENSITY * lamps * shimmer;
         }

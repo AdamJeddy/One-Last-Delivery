@@ -39,7 +39,7 @@ if (retroOn > 0.5) {
     st.y += harbourTime*.18;
     diffuseColor.rgb = vec3(.065,.15,.26);
     id = 2.;
-    strength = 1.8;
+    strength = 2.25;
   } else if (id == 5.) {
     st *= 1.35;
     id = 2.;
@@ -81,11 +81,11 @@ export function harbourLook(scene: THREE.Scene, bag: DisposableBag) {
           vec3 dir = normalize(dome);
           vec2 skyUV = vec2(atan(dir.z,dir.x)*.63662,clamp(.10+dir.y*1.85,.01,.99));
           skyUV.x += .28 + dir.y*.11;
-          vec3 clouds = texture2D(cloudMap,skyUV).rgb;
-          vec3 overlay = texture2D(cloudMap,vec2(skyUV.x*1.5+.35,skyUV.y)).rgb;
+          vec3 clouds = textureLod(cloudMap,skyUV,1.6).rgb;
+          vec3 overlay = textureLod(cloudMap,vec2(skyUV.x*1.5+.35,skyUV.y),1.8).rgb;
           clouds = mix(clouds,overlay,.5);
           clouds = mix(vec3(.68,.45,.43),clouds,smoothstep(-.02,.12,dir.y));
-          diffuseColor.rgb = mix(diffuseColor.rgb, clouds * diffuse * vec3(1.,1.18,1.65),retroOn);
+          diffuseColor.rgb = mix(diffuseColor.rgb, clouds * mix(diffuse,vec3(1.),.52) * vec3(.85,.95,1.08) * min(1.,diffuse.r*2.2),retroOn);
         `);
       };
     } else if (mat instanceof THREE.MeshStandardMaterial && obj.geometry.hasAttribute('harbourUV')) {
@@ -101,7 +101,7 @@ export function harbourLook(scene: THREE.Scene, bag: DisposableBag) {
             if (retroOn > .5) {
               vec3 c=gl_FragColor.rgb;
               if(vHarbour.z>3.5 && vHarbour.z<4.5){
-                c = mix(c,diffuseColor.rgb*1.35,.48);
+                c = mix(c,diffuseColor.rgb*1.3,.66);
                 c += vec3(.19,.16,.13)*smoothstep(.28,.5,diffuseColor.b);
               }
               c += vec3(.085,.068,.125)*pow(1.-clamp(c,0.,1.),vec3(2.));

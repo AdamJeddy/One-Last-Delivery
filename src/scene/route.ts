@@ -18,7 +18,7 @@ const ROUTE_GLOW_COLORS: Record<RouteMode, number> = {
 };
 
 export interface RouteRenderer {
-  show(route: RouteView | null, mode: RouteMode): void;
+  show(route: RouteView | null, mode: RouteMode, retro?: boolean): void;
   update(elapsedSeconds: number, deltaSeconds: number): void;
   dispose(): void;
 }
@@ -90,10 +90,10 @@ export function createRouteRenderer(options: RouteOptions): RouteRenderer {
     return material;
   };
 
-  const rebuild = (route: RouteView, mode: RouteMode): void => {
+  const rebuild = (route: RouteView, mode: RouteMode, retro?: boolean): void => {
     const samples = buildRouteSamples(route);
-    const color = ROUTE_COLORS[mode];
-    const glowColor = ROUTE_GLOW_COLORS[mode];
+    const color = retro ? 0xffce71 : ROUTE_COLORS[mode];
+    const glowColor = retro ? 0xe38a36 : ROUTE_GLOW_COLORS[mode];
 
     const glowGeometry = createRibbonGeometry(samples, 1.65, 1);
     const ribbonGeometry = createRibbonGeometry(samples, 0.98, 3.1);
@@ -103,7 +103,7 @@ export function createRouteRenderer(options: RouteOptions): RouteRenderer {
       new THREE.MeshBasicMaterial({
         color: glowColor,
         transparent: true,
-        opacity: 0.22,
+        opacity: retro ? .105 : .22,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
@@ -195,8 +195,8 @@ export function createRouteRenderer(options: RouteOptions): RouteRenderer {
   };
 
   return {
-    show(route: RouteView | null, mode: RouteMode): void {
-      const nextKey = route ? `${mode}:${route.id}:${route.points.length}` : null;
+    show(route: RouteView | null, mode: RouteMode, retro?: boolean): void {
+      const nextKey = route ? `${!!retro}:${mode}:${route.id}:${route.points.length}` : null;
       if (nextKey === currentKey) return;
       currentKey = nextKey;
       clearRoute();
@@ -204,7 +204,7 @@ export function createRouteRenderer(options: RouteOptions): RouteRenderer {
         group.visible = false;
         return;
       }
-      rebuild(route, mode);
+      rebuild(route, mode, retro);
       group.visible = group.children.length > 0;
     },
 
