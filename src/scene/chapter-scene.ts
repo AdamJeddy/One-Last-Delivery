@@ -70,6 +70,10 @@ export type ChapterMapSnapshot = Pick<ChapterSnapshot,
 
 interface ParcelSceneView {
   retro?: boolean;
+  follow?: number;
+  brake?: boolean;
+  turn?: number;
+  reverse?: boolean;
   walking: boolean;
   stock: number;
   eye?: { readonly x: number; readonly z: number; readonly yaw: number; readonly heading: number; readonly pitch: number };
@@ -625,7 +629,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
       if (riding) {
         const dx = Math.sin(eye.yaw), dz = -Math.cos(eye.yaw);
         const length = gear === 6 ? 9 : gear === 5 ? 7.6 : 5.3;
-        const distance = length * Math.max(1, .88 / camera.aspect);
+        const distance = length * (parcelView?.follow ?? 1) * Math.max(1, .88 / camera.aspect);
         // Swing up above the vehicle when reversing against a wall.
         let clear = distance;
         for (let t = .75; t < distance; t += .35) {
@@ -671,9 +675,11 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
       if (life) life(elapsedSeconds, riding ? eye : undefined, camera.position);
       if (equipment) equipment(parcelView.gear ?? 0, parcelView.count ?? 0, parcelView.speed ?? 0, elapsedSeconds, parcelView.handling, parcelView.retro ? parcelView.kind : '');
       if (livery) livery(parcelView.company ?? 'Quay Post', parcelView.theme ?? 0, parcelView.retro);
-      if (fleet) fleet(elapsedSeconds, parcelView.gear ?? 0, parcelView.employees ?? 0, riding && eye
-        ? { ...eye, yaw: eye.heading, gear, count: parcelView.count ?? 0, riding: true }
-        : parcelView.parked, parcelView.workPath, parcelView.workProgress);
+      const vehicleState = riding && eye
+        ? { ...eye, yaw: eye.heading, gear, count: parcelView.count ?? 0, riding: true,
+            brake: parcelView.brake, turn: parcelView.turn, reverse: parcelView.reverse }
+        : parcelView.parked;
+      if (fleet) fleet(elapsedSeconds, gear, parcelView.employees ?? 0, vehicleState, parcelView.workPath, parcelView.workProgress);
       if (warehouse) warehouse(elapsedSeconds, parcelView.level ?? 0, parcelView.stock, parcelView.forklift);
     }
     if (finish) finish(!!parcelView?.retro, elapsedSeconds);

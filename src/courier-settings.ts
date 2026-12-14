@@ -185,11 +185,13 @@ function dialogMarkup(): string {
   <section class="courier-settings__section" aria-labelledby="${DIALOG_ID}-preferences-title">
     <h3 class="courier-settings__section-title" id="${DIALOG_ID}-preferences-title">Settings</h3>
         ${fieldsMarkup()}
+        <label>Chase camera <select id="follow"><option value=".82">Close</option><option value="1" selected>Standard</option><option value="1.35">Wide</option></select></label>
+        <button type="button" id="rescue" hidden>Return vehicle to depot with cargo</button>
         <label>Art style <select id="art-style"><option value="retro">Retro 3D</option><option value="classic">Original</option></select></label>
         <label>Rendering <select id="detail"><option value="0.75">Performance</option><option value="1.25" selected>Balanced</option><option value="2">High</option></select></label>
         <label><input type="checkbox" id="music"> Harbour radio</label>
         <label><input type="checkbox" id="readable"> Large prompts</label>
-        <p>Driving · W/S drive and reverse, A/D steer. Arrow keys also drive. Hold Shift to brake. Move the mouse to look around and press C to centre the camera.</p>
+        <p>Driving · W/S drive and reverse, A/D steer. Arrow keys also drive. Hold Shift to brake. V parks and exits. O toggles cargo doors. X transfers a stack and Z transfers one. Move the mouse to look around and press C to centre the camera.</p>
         <p>Controller · left stick moves, right stick looks. Click the right stick to centre the camera. A interacts, B parks, X transfers cargo and Y sets it down. Hold LB to sprint or brake.</p>
   </section>
   <footer class="courier-settings__footer">

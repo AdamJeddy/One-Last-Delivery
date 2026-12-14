@@ -46,6 +46,9 @@ mount.innerHTML = `
     <button id="lift" hidden>Forklift</button>
     <button id="round" hidden>Two stops</button>
     <button id="park" hidden>Park</button>
+    <button id="doors" hidden>Doors</button>
+    <button id="piece" hidden>One</button>
+    <button id="visit" hidden>Enter</button>
     <button id="transfer" hidden>Unload</button>
     <button id="put-down" hidden>Set down</button>
     <button id="courier-return" type="button" hidden></button>
@@ -91,17 +94,27 @@ lift.onclick = () => { stopMotion(); game.toggleForklift(); render(0); };
 const park = mount.querySelector<HTMLButtonElement>('#park')!;
 const transfer = mount.querySelector<HTMLButtonElement>('#transfer')!;
 const round = mount.querySelector<HTMLButtonElement>('#round')!;
-function changeRide(action: 'park' | 'transfer' | 'plan') {
+const doors = mount.querySelector<HTMLButtonElement>('#doors')!;
+const piece = mount.querySelector<HTMLButtonElement>('#piece')!;
+const visit = mount.querySelector<HTMLButtonElement>('#visit')!;
+doors.onclick = () => { game.toggleDoors(); save(); render(0); };
+piece.onclick = () => changeRide('piece');
+let braking = false, lastImpact = -Infinity;
+function changeRide(action: 'park' | 'transfer' | 'plan' | 'piece') {
   if (flight) return;
   const before = game.snapshot();
   if (action === 'park') stopMotion();
   receiptUntil = 0;
   if (action === 'park') {
-    game.park(yaw);
+    game.park(yaw,true);
     const after = game.snapshot();
     if (before.parked && !after.parked) yaw = before.parked.yaw;
     if (after.parked && !before.parked) yaw = Math.atan2(after.parked.x - after.x, after.z - after.parked.z);
-  } else game[action]();
+  } else if (action === 'plan') game.plan();
+  else {
+    game.transfer(action === 'piece');
+    if (before.carrying !== game.snapshot().carrying) audio.cue('pickup');
+  }
   save();
   render(0);
 }
@@ -144,10 +157,23 @@ const stats = mount.querySelector<HTMLElement>('#ending-stats')!;
 const map = mount.querySelector<HTMLCanvasElement>('#radar')!.getContext('2d')!;
 let restarting = false;
 const pausePanel = document.querySelector<HTMLDialogElement>('.courier-settings')!;
+const follow = pausePanel.querySelector<HTMLSelectElement>('#follow')!;
+const rescue = pausePanel.querySelector<HTMLButtonElement>('#rescue')!;
+rescue.onclick = () => {
+  if (!game.resetRide()) return;
+  stopMotion();
+  yaw = -Math.PI/2;
+  resetView();
+  save();
+  pausePanel.querySelector<HTMLButtonElement>('.courier-settings__resume')!.click();
+  render(0);
+};
 const style = pausePanel.querySelector<HTMLSelectElement>('#art-style')!;
 const detail = pausePanel.querySelector<HTMLSelectElement>('#detail')!;
 const readable = pausePanel.querySelector<HTMLInputElement>('#readable')!;
 try {
+  const savedFollow = localStorage.getItem('old-follow');
+  if (savedFollow && ['.82','1','1.35'].includes(savedFollow)) follow.value = savedFollow;
   if (localStorage.getItem('old-style') === 'classic') style.value = 'classic';
   const quality = localStorage.getItem('old-render');
   if (quality && ['0.75','1.25','2'].includes(quality)) detail.value = quality;
@@ -160,12 +186,13 @@ function applyDisplay() {
   document.body.classList.toggle('retro',style.value === 'retro');
   document.body.classList.toggle('large-prompts', readable.checked);
   try {
+    localStorage.setItem('old-follow',follow.value);
     localStorage.setItem('old-style',style.value);
     localStorage.setItem('old-render',detail.value);
     localStorage.setItem('old-large',readable.checked ? 'yes' : 'no');
   } catch { /* Settings remain active in memory. */ }
 }
-style.onchange = detail.onchange = readable.onchange = applyDisplay;
+follow.onchange = style.onchange = detail.onchange = readable.onchange = applyDisplay;
 applyDisplay();
 const music = pausePanel.querySelector<HTMLInputElement>('#music')!;
 installSaveTools(pausePanel, SAVE_KEY, () => { restarting = true; });
@@ -218,6 +245,7 @@ let east = 0;
 let south = 0;
 function stopMotion() {
   keys.clear();
+  braking = false;
   velocity = steering = east = south = 0;
   drag = null;
 }
@@ -335,6 +363,9 @@ document.addEventListener('keydown', (event) => {
     event.preventDefault();
     if (!toss.hidden) takeAction(true, true);
   }
+  if (!event.repeat && event.code === 'KeyO' && !doors.hidden) doors.click();
+  if (!event.repeat && event.code === 'KeyZ' && !piece.hidden) piece.click();
+  if (!event.repeat && event.code === 'KeyI' && !visit.hidden) visit.click();
   if (!event.repeat && event.code === 'KeyV' && !park.hidden) changeRide('park');
   if (!event.repeat && event.code === 'KeyX' && !transfer.hidden) changeRide('transfer');
   if (!event.repeat && event.code === 'KeyB' && !round.hidden) changeRide('plan');
@@ -432,6 +463,12 @@ function render(delta: number): void {
   park.hidden = !started || state.gearIndex < 2 || !!state.loose || (!!parked && !state.beside) || state.complete;
   text(park, (parked ? 'Mount' : 'Park') + (touch.matches ? '' : ' [V]'));
   transfer.hidden = !started || !state.beside || !!state.loose || (!state.carrying && !parked?.count);
+  rescue.hidden = !started || !riding || !!state.loose || state.complete;
+  doors.hidden = !started || !parked || parked.gear < 5 || !state.beside;
+  text(doors,(parked?.doors ? 'Close' : 'Open') + ' doors' + (touch.matches ? '' : ' [O]'));
+  if (!doors.hidden && !parked?.doors) transfer.hidden = true;
+  piece.hidden = transfer.hidden || (state.carrying || parked?.count || 0) < 2;
+  text(piece,(state.carrying ? 'Stow one' : 'Take one') + (touch.matches ? '' : ' [Z]'));
   text(transfer, (state.carrying ? 'Stow' : 'Unload') + (touch.matches ? '' : ' [X]'));
   round.hidden = !started || !state.atShop || state.capacity < 2 || state.atWarehouse;
   text(round, touch.matches ? 'Two stops' : 'Two stops [B]');
@@ -563,12 +600,20 @@ function render(delta: number): void {
     hint = performance.now() < receiptUntil ? receipt : state.nearby ? (touch.matches ? 'Tap Recover' : 'Press E') + ' to collect your load' : 'Return to your load · ' + state.stop.name;
     single.hidden = sort.hidden = true;
   }
+  if (state.manualPickup && !state.carrying) hint = 'Pick up by hand, then stow beside your ' + state.gear.name;
+  if (!doors.hidden && !parked?.doors) hint = 'Open cargo doors to transfer parcels';
+  if (riding && performance.now() - lastImpact < 1600) hint = 'Blocked · Reverse away or use vehicle recovery in Pause';
   tip.classList.toggle('riding', state.activeGear >= 3 && !state.forklift);
   tip.classList.toggle('recovering', !!state.loose || !!state.forklift);
   tip.hidden = !hint || !started;
   text(tip, hint);
   interact.hidden = !!flight || !(state.nearby || state.canTopUp) || !started;
   text(interact, (state.loose ? 'Recover' : state.canTopUp ? 'Fill load' : action + (quantity > 1 ? ' all' : '')) + (touch.matches ? '' : ' [E]'));
+  if (started && state.manualPickup) {
+    interact.hidden = single.hidden = false;
+    text(interact,'Pick up ' + (state.handLimit-state.carrying) + (touch.matches ? '' : ' [E]'));
+    text(single,'Pick up one' + (touch.matches ? '' : ' [F]'));
+  }
   upgrade.hidden = !state.atShop || !started;
   text(upgrade, touch.matches ? 'Depot shop' : 'Depot shop [Q]');
 
@@ -622,6 +667,7 @@ function render(delta: number): void {
     if (flight.elapsed >= flight.duration) flight = undefined;
   }
   scene.update(mapView, delta, {
+    follow: Number(follow.value), brake: braking, turn: Math.abs(steering) > .27 ? Math.sign(steering) : 0, reverse: velocity < -.01,
     retro: style.value === 'retro',
     handling: state.handling, loose: flight ? null : state.loose, kind: state.kind, address: state.stop.name,
     flight,
@@ -650,7 +696,10 @@ function controller(seconds: number) {
   held = buttons;
   if ((pressed & 1) && !interact.hidden) takeAction();
   if ((pressed & 2) && !park.hidden) { changeRide('park'); return null; }
-  if ((pressed & 4) && !transfer.hidden) changeRide('transfer');
+  if (pressed & 4) {
+    if (!transfer.hidden) changeRide('transfer');
+    else if (!doors.hidden) doors.click();
+  }
   if ((pressed & 8) && !putDown.hidden) setDown();
   if (pressed & (1 << 11)) resetView();
   const axis = (i:number) => {
@@ -697,11 +746,17 @@ function frame(now: number): void {
         east = south = 0;
         const ride = game.snapshot().activeGear;
         const brake = pad?.modifier || keys.has('Run') || keys.has('ShiftLeft') || keys.has('ShiftRight');
+        braking = brake || forward * velocity < 0;
         const motion = drive(velocity, steering, ride, forward, right, brake, s);
         velocity = motion.velocity;
         steering = motion.steering;
         yaw += motion.rotation;
-        game.move(Math.sin(yaw) * velocity, -Math.cos(yaw) * velocity, s);
+        game.move(Math.sin(yaw) * velocity, -Math.cos(yaw) * velocity, s,false,yaw);
+        if (game.snapshot().blocked) {
+          velocity = 0;
+          braking = true;
+          lastImpact = now;
+        }
         if (s && game.snapshot().speed < .001) velocity = 0;
         if (velocity && now - lastLook > 950) {
           const blend = Math.exp(-4*s);
