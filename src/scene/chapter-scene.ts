@@ -263,6 +263,14 @@ export function buildParcelPile(scene: THREE.Scene, factory: PrimitiveFactory): 
       const tape = factory.box(.17, .019, .85, 0xe4b779);
       tape.position.y = .28;
       box.add(tape);
+      if (slot < 4) {
+        const seal = factory.box(.17, .19, .012, 0xe4b779, { castShadow: false });
+        seal.position.set(0, .19, .426);
+        box.add(seal);
+        const label = factory.box(.22, .13, .012, 0xffefd2, { castShadow: false });
+        label.position.set(slot % 2 ? .23 : -.23, -.09, .426);
+        box.add(label);
+      }
       scene.add(box);
       boxes.push(box);
     }
@@ -351,6 +359,10 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     factory,
     anisotropy: stage.anisotropy,
   });
+  // Only bake the town and permanent roads. Moving vehicles, cargo and
+  // equipment must never leave a frozen silhouette in the shadow map.
+  if (firstPerson) buildExpansion(scene, factory);
+  const staticRoots = new Set(scene.children.filter(child => child !== camera));
   const markers: ChapterMarkerLayer = buildChapterMarkers(
     scene,
     bag,
@@ -368,11 +380,17 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
   }) : undefined;
   const parcelPile = parcelStops ? buildParcelPile(scene, factory) : [];
   const lift = parcelStops ? null : buildChapterLift(scene, bag, factory, stage.anisotropy);
-  if (firstPerson) buildExpansion(scene, factory);
   const life = firstPerson && buildLife(scene, factory);
   const equipment = firstPerson && buildEquipment(camera, factory);
   const fleet = firstPerson && buildFleet(scene, factory);
   const warehouse = firstPerson && buildWarehouse(scene, factory);
+  if (firstPerson) {
+    for (const root of scene.children) {
+      if (!staticRoots.has(root)) root.traverse(node => { node.castShadow = false; });
+    }
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+  }
   const vehicle = firstPerson ? null : buildChapterVehicle(scene, bag, factory);
   const route: RouteRenderer = createRouteRenderer({
     scene,

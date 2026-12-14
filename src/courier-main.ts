@@ -232,6 +232,7 @@ single.addEventListener('click', () => takeAction(true));
 unload.addEventListener('click', returnLoad);
 upgrade.addEventListener('click', takeUpgrade);
 
+let lastRadar = -Infinity;
 function render(delta: number): void {
   const state = game.snapshot();
   const distance = Math.hypot(state.target.x - state.x, state.target.z - state.z);
@@ -247,34 +248,37 @@ function render(delta: number): void {
     ending.hidden = false;
     text(stats, `${state.trips} personal trip${state.trips === 1 ? '' : 's'} · Staff delivered ${state.auto} · ${state.cash} cr`);
   }
-  map.clearRect(0,0,260,260);
-  map.save();
-  map.translate(130,130);
-  map.rotate(-yaw);
-  const dot = (x: number, z: number, radius: number, color: string) => {
-    const dx = x - state.x;
-    const dz = z - state.z;
-    const scale = Math.min(3, 111 / Math.max(.1, Math.hypot(dx,dz)));
-    map.fillStyle = color;
+  if (delta === 0 || performance.now() - lastRadar >= 50) {
+    lastRadar = performance.now();
+    map.clearRect(0,0,260,260);
+    map.save();
+    map.translate(130,130);
+    map.rotate(-yaw);
+    const dot = (x: number, z: number, radius: number, color: string) => {
+      const dx = x - state.x;
+      const dz = z - state.z;
+      const scale = Math.min(3, 111 / Math.max(.1, Math.hypot(dx,dz)));
+      map.fillStyle = color;
+      map.beginPath();
+      map.arc(dx * scale, dz * scale, radius, 0, 2 * Math.PI);
+      map.fill();
+    };
+    for (const stop of ROUNDS) {
+      const point = 'x' in stop ? stop : deliveryDoor(stop.id);
+      dot(point.x, point.z, 4, '#8ea8ad');
+    }
+    map.fillStyle = '#65eae2';
+    map.fillRect((14 - state.x) * 3 - 6, (-6 - state.z) * 3 - 6, 12, 12);
+    dot(5.3,6.75,7,'#6cd2c5');
+    dot(state.target.x,state.target.z,10,'#ffc764');
+    map.restore();
+    map.fillStyle = 'white';
     map.beginPath();
-    map.arc(dx * scale, dz * scale, radius, 0, 2 * Math.PI);
+    map.moveTo(130,115);
+    map.lineTo(120,140);
+    map.lineTo(140,140);
     map.fill();
-  };
-  for (const stop of ROUNDS) {
-    const point = 'x' in stop ? stop : deliveryDoor(stop.id);
-    dot(point.x, point.z, 4, '#8ea8ad');
   }
-  map.fillStyle = '#65eae2';
-  map.fillRect((14 - state.x) * 3 - 6, (-6 - state.z) * 3 - 6, 12, 12);
-  dot(5.3,6.75,7,'#6cd2c5');
-  dot(state.target.x,state.target.z,10,'#ffc764');
-  map.restore();
-  map.fillStyle = 'white';
-  map.beginPath();
-  map.moveTo(130,115);
-  map.lineTo(120,140);
-  map.lineTo(140,140);
-  map.fill();
   text(destination, state.complete ? 'Every parcel delivered' :
     `${state.carrying ? state.stop.name : 'Depot parcel pile'} · ${Math.max(0, Math.round(distance))} m`);
   text(load, state.complete ? 'Shift complete' : state.carrying
@@ -394,7 +398,7 @@ function frame(now: number): void {
         game.move(Math.sin(yaw) * forward + Math.cos(yaw) * right,
           -Math.cos(yaw) * forward + Math.sin(yaw) * right, s);
       }
-      if (now - savedAt > 500) { save(); savedAt = now; }
+      if (now - savedAt > 2500) { save(); savedAt = now; }
     }
     render(delta);
   }

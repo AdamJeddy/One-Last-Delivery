@@ -68,7 +68,8 @@ export function createSceneStage(options: SceneStageOptions): SceneStage {
     alpha: false,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio ?? 1, MAX_PIXEL_RATIO));
+  const pixelRatio = () => Math.min(globalThis.devicePixelRatio ?? 1, options.firstPerson ? 1.25 : MAX_PIXEL_RATIO);
+  renderer.setPixelRatio(pixelRatio());
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -151,7 +152,7 @@ export function createSceneStage(options: SceneStageOptions): SceneStage {
     if (disposed) return;
     const safeWidth = Math.max(1, Math.floor(width));
     const safeHeight = Math.max(1, Math.floor(height));
-    renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio ?? 1, MAX_PIXEL_RATIO));
+    renderer.setPixelRatio(pixelRatio());
     renderer.setSize(safeWidth, safeHeight, false);
 
     const aspect = safeWidth / safeHeight;
