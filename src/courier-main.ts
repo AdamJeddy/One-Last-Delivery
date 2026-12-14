@@ -38,6 +38,7 @@ mount.innerHTML = `
     <button id="sort" hidden>Sort load</button>
     <button id="toss"  hidden>Throw</button>
     <button id="courier-single"  type="button" hidden></button>
+    <button id="put-down" hidden>Set down</button>
     <button id="courier-return" type="button" hidden></button>
     <button id="courier-upgrade"  type="button" hidden></button>
   </section>
@@ -74,6 +75,15 @@ const destination = mount.querySelector<HTMLElement>('#courier-destination')!;
 const load = mount.querySelector<HTMLElement>('#courier-load')!;
 const interact = mount.querySelector<HTMLButtonElement>('#courier-interact')!;
 const single = mount.querySelector<HTMLButtonElement>('#courier-single')!;
+const putDown = mount.querySelector<HTMLButtonElement>('#put-down')!;
+function setDown() {
+  if (!game.snapshot().carrying || flight) return;
+  game.drop(yaw);
+  receiptUntil = 0;
+  save();
+  render(0);
+}
+putDown.addEventListener('click', setDown);
 const unload = mount.querySelector<HTMLButtonElement>('#courier-return')!;
 const upgrade = mount.querySelector<HTMLButtonElement>('#courier-upgrade')!;
 const scene = createChapterScene({
@@ -116,7 +126,7 @@ function stopMotion() {
   keys.clear();
   velocity = east = south = 0;
 }
-let flight: { x: number; z: number; elapsed: number } | undefined;
+let flight: { x: number; z: number; elapsed: number; duration: number } | undefined;
 let guideId = '';
 let guides: ChapterMapSnapshot['previews'] = [];
 const keys = new Set<string>();
@@ -129,19 +139,31 @@ function save() { if (!restarting) writeSave(game.serialize()); }
 let receipt = '';
 let receiptUntil = 0;
 function takeAction(one = false, throwing = false) {
+  if (flight) return;
   const before = game.snapshot();
+  let missed = false;
   if (throwing) {
     const angle = Math.atan2(before.target.x - before.x, before.z - before.target.z);
     if (Math.cos(yaw - angle) < .94) {
-      receipt = 'Face the striped mat to throw';
-      receiptUntil = performance.now() + 1100;
-      return;
+      if (before.carrying !== 1) {
+        receipt = 'Face the striped mat to throw one from the stack';
+        receiptUntil = performance.now() + 1100;
+        return;
+      }
+      game.drop(yaw, 4.5 + Math.sin(pitch) * 1.5);
+      missed = true;
+      receipt = 'Missed · Collect your parcel and try again';
+      receiptUntil = performance.now() + 1400;
     }
   }
-  game.interact(one, throwing);
+  if (!missed) game.interact(one, throwing);
   const after = game.snapshot();
   const delivered = after.delivered - before.delivered;
-  if (throwing && delivered) flight = { ...before.target, elapsed: 0 };
+  if (throwing && (delivered || missed)) {
+    const end = after.loose ?? before.target;
+    const distance = Math.hypot(end.x - before.x, end.z - before.z);
+    flight = { ...end, elapsed: 0, duration: 400 + 62 * distance };
+  }
   if (after.carrying > before.carrying) {
     audio.cue('pickup');
     receipt = after.canTopUp ? (touch.matches ? 'Add one or fill your load' : 'F adds one more · E fills the load') : 'Loaded · ' + after.stop.name;
@@ -150,7 +172,7 @@ function takeAction(one = false, throwing = false) {
 
   if (delivered) {
     audio.cue(game.snapshot().complete ? 'finish' : 'delivery');
-    receipt = '✓ ' + delivered + ' delivered · +' + (game.snapshot().cash - before.cash) + ' cr';
+    receipt = '✓ ' + delivered + ' delivered · +' + (game.snapshot().cash - before.cash) + ' cr' + (after.streak >= 2 ? ' · ' + after.streak + ' in a row' : '');
     receiptUntil = performance.now() + 1600;
   }
   save();
@@ -191,6 +213,7 @@ document.addEventListener('keydown', (event) => {
     event.preventDefault();
     if (!toss.hidden) takeAction(true, true);
   }
+  if (!event.repeat && event.code === 'KeyG') setDown();
   if (!event.repeat && event.code === 'KeyT') sortLoad();
   if (!event.repeat && event.code === 'KeyF') takeAction(true);
   if (!event.repeat && event.code === 'KeyR') returnLoad();
@@ -296,10 +319,12 @@ function render(delta: number): void {
     map.fill();
   }
   text(destination, state.complete ? 'Every parcel delivered' :
-    `${state.carrying ? state.stop.name : 'Depot parcel pile'} · ${Math.max(0, Math.round(distance))} m`);
+    `${state.carrying ? state.stop.name : state.loose ? 'Your load' : 'Depot parcel pile'} · ${Math.max(0, Math.round(distance))} m`);
   text(load, state.complete ? 'Shift complete' : state.carrying
     ? `${state.carrying} × ${state.kind} · ${state.kind === 'Express' ? Math.max(0, Math.ceil(15 - state.timer / 1000)) + 's bonus' : state.gear.name}`
     : state.canUpgrade && state.next ? `${state.next.name} unlocked` : state.gear.name);
+  putDown.hidden = !started || !state.carrying || !!flight;
+  text(putDown, touch.matches ? 'Set down' : 'Set down [G]');
   const quantity = state.carrying || state.capacity;
   const parcels = quantity === 1 ? '1 parcel' : quantity + ' parcels';
   const action = state.canTopUp ? 'Add' : state.carrying ? 'Drop off' : 'Pick up';
@@ -330,6 +355,7 @@ function render(delta: number): void {
     hint = state.cash >= 30 ? 'Backpack ready · Open the shop at the depot' : 'Return to the depot · ' + (30 - state.cash) + ' cr to your backpack';
   }
   if (!toss.hidden) hint = touch.matches ? 'Face the mat and tap Throw' : 'Face the mat and press Space to throw';
+  if (state.carrying && state.kind === 'Fragile' && !state.nearby) hint = 'Fragile · Hand over at the mat for 15 cr each';
   if (performance.now() < receiptUntil) hint = receipt;
   sort.hidden = !started || !state.atWarehouse || state.sorted || !!state.carrying || state.complete;
   text(sort, touch.matches ? 'Sort load' : 'Sort load [T]');
@@ -337,10 +363,14 @@ function render(delta: number): void {
     hint = state.sorted ? 'Sorted · Pick up at the depot for +5 cr per parcel' : 'Sort your next load for 15 cr and a delivery bonus';
   }
   if (!state.carrying && state.delivered === PARCEL_TOTAL - 1) hint = 'One sealed parcel remains. Take it to Island Light yourself.';
+  if (state.loose) {
+    hint = performance.now() < receiptUntil ? receipt : state.nearby ? (touch.matches ? 'Tap Recover' : 'Press E') + ' to collect your load' : 'Return to your load · ' + state.stop.name;
+    single.hidden = sort.hidden = true;
+  }
   tip.hidden = !hint || !started;
   text(tip, hint);
-  interact.hidden = !(state.nearby || state.canTopUp) || !started;
-  text(interact, (state.canTopUp ? 'Fill load' : action + (quantity > 1 ? ' all' : '')) + (touch.matches ? '' : ' [E]'));
+  interact.hidden = !!flight || !(state.nearby || state.canTopUp) || !started;
+  text(interact, (state.loose ? 'Recover' : state.canTopUp ? 'Fill load' : action + (quantity > 1 ? ' all' : '')) + (touch.matches ? '' : ' [E]'));
   upgrade.hidden = !state.atShop || !started;
   text(upgrade, touch.matches ? 'Depot shop' : 'Depot shop [Q]');
 
@@ -378,9 +408,10 @@ function render(delta: number): void {
   };
   if (flight) {
     flight.elapsed += delta;
-    if (flight.elapsed >= 460) flight = undefined;
+    if (flight.elapsed >= flight.duration) flight = undefined;
   }
   scene.update(mapView, delta, {
+    handling: state.handling, loose: flight ? null : state.loose, kind: state.kind, address: state.stop.name,
     flight,
     gear: state.gearIndex, count: state.carrying, speed: state.speed,
     employees: state.employees, level: state.level,

@@ -14,6 +14,7 @@ export function createShop(game: ReturnType<typeof createCourierShift>, changed:
       <h2>Depot supplies</h2>
       <p>${state.cash} cr available · ${state.gear.name}</p>
       <div class="stocklist"></div>
+      <details><summary>Company and milestones</summary>
       <p>${state.employees} couriers · ${state.auto} delivered by staff</p>
       <p>${sorting[state.level]} · ${state.boost} speed upgrades</p>
       <p>Sort at the warehouse, east of the depot. Look for the cyan square on your map.</p>
@@ -22,11 +23,13 @@ export function createShop(game: ReturnType<typeof createCourierShift>, changed:
       <p>${state.streak} trips in a row · ${state.reputation} personal deliveries at ${state.stop.name}</p>
       <p>Finish a full load to build a streak. Setting it down or missing the express bonus breaks the streak.</p>
       <h3>Milestones</h3>
+      <p>Personal deliveries · ${state.delivered - state.auto}</p>
+      <p>Bonuses at 10, 50, 100, 500, 1,000 and 5,000 parcels. Staff deliveries don’t count.</p>
       <p>${[
         [state.trips > 0, 'First delivery'], [state.sortedLoads > 0, 'Sorter'],
         [state.gearIndex >= 3, 'On wheels'], [state.employees > 0, 'Employer'],
         [state.delivered >= 300, 'Town regular'], [state.auto >= 1000, 'Fleet manager'],
-      ].map(([earned, label]) => (earned ? '✓ ' : '○ ') + label).join(' · ')}</p>`;
+      ].map(([earned, label]) => (earned ? '✓ ' : '○ ') + label).join(' · ')}</p></details>`;
     const list = dialog.querySelector('.stocklist')!;
     function offer(key: keyof typeof state.prices, name: string) {
       const price = state.prices[key];
@@ -40,11 +43,19 @@ export function createShop(game: ReturnType<typeof createCourierShift>, changed:
       };
       list.append(button);
     }
+    function section(title: string) {
+      const heading = document.createElement('h3');
+      heading.textContent = title;
+      list.append(heading);
+    }
+    if (state.next) section('Equipment');
     if (state.next) offer('gear', state.next.name + ' · ' + state.next.capacity + ' per load');
+    section('Courier skills');
     offer('reach', 'Reach · +1.5 m at depot');
     offer('strength', 'Strength · +20% base capacity, rounded up');
     offer('handling', 'Quick hands · faster loading and unloading');
     offer('boost', 'Travel 12% faster');
+    section('Staff and sorting');
     offer('employee', 'Hire a courier');
     if (state.employees) {
       const assignment = document.createElement('button');

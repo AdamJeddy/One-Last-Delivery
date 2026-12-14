@@ -163,3 +163,13 @@
   .courier-actions { gap: 3px; }
   #app[data-chapter='courier'] .courier-actions button { padding: 5px; font-size: 13px; }
 }
+
+.depot-shop .stocklist h3, .depot-shop summary {
+  color: #ffe3ac;
+  font-size: .95rem;
+  margin: .55rem 0 .15rem;
+}
+.depot-shop summary { cursor: pointer; }
+.depot-shop details p { margin: .6rem 0; line-height: 1.4; }
+.depot-shop form { position: sticky; top: 0; z-index: 1; }
+.depot-shop .stocklist button { min-height: 42px; }

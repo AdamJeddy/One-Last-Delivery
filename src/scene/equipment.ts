@@ -943,7 +943,7 @@ function buildTruckGear(factory: PrimitiveFactory, kit: GaugeKit): GearVisual {
 export function buildEquipment(
   camera: THREE.PerspectiveCamera,
   factory: PrimitiveFactory,
-): (gear: number, count: number, speed: number, timeSeconds: number) => void {
+): (gear: number, count: number, speed: number, timeSeconds: number, handling?: number) => void {
   // Parcels and wrists sit ~0.5 m from the eye; a 0.05 near plane keeps them
   // clipping-free even at portrait field-of-view.
   camera.near = 0.05;
@@ -1052,7 +1052,7 @@ export function buildEquipment(
     sleeve.quaternion.setFromUnitVectors(WORLD_UP, tmpArm.normalize());
   };
 
-  return (gear, count, speed, timeSeconds): void => {
+  return (gear, count, speed, timeSeconds, handling = 0): void => {
     const gearIndex = Number.isFinite(gear)
       ? THREE.MathUtils.clamp(Math.floor(gear), 0, GEAR_COUNT - 1)
       : 0;
@@ -1165,7 +1165,7 @@ export function buildEquipment(
     for (let index = 0; index < cargo.boxes.length; index += 1) {
       const box = cargo.boxes[index]!;
       if (box.state === STACK_ENTERING) {
-        box.timer += dt;
+        box.timer += dt * (1 + handling * .4);
         if (box.timer < 0) { box.root.visible = false; continue; }
         box.root.visible = true;
         const progress = Math.min(1, box.timer / STACK_ENTER_SECONDS);
@@ -1178,7 +1178,7 @@ export function buildEquipment(
           resetBox(box);
         }
       } else if (box.state === STACK_LEAVING) {
-        box.timer += dt;
+        box.timer += dt * (1 + handling * .4);
         const progress = Math.min(1, box.timer / STACK_LEAVE_SECONDS);
         const ease = progress * progress;
         box.root.position.set(box.baseX, box.baseY - ease * 0.24, box.baseZ);

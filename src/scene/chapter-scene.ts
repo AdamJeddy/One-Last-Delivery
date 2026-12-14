@@ -20,6 +20,7 @@
  */
 
 import * as THREE from 'three';
+import { buildLooseParcel } from './loose-parcel';
 import { batchScenery } from './static-batches';
 import { buildExpansion } from './expansion';
 import { buildLife } from './life';
@@ -66,7 +67,11 @@ interface ParcelSceneView {
   carrying?: boolean;
   delivered?: number;
   fov?: number;
-  flight?: { x: number; z: number; elapsed: number };
+  loose?: { x: number; z: number; count: number } | null;
+  handling?: number;
+  kind?: string;
+  address?: string;
+  flight?: { x: number; z: number; elapsed: number; duration: number };
   speed?: number;
   count?: number;
   gear?: number;
@@ -387,6 +392,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
   }) : undefined;
   const parcelPile = parcelStops ? buildParcelPile(scene, factory) : [];
   const lift = parcelStops ? null : buildChapterLift(scene, bag, factory, stage.anisotropy);
+  const looseParcel = firstPerson && buildLooseParcel(scene, factory);
   const life = firstPerson && buildLife(scene, factory);
   const equipment = firstPerson && buildEquipment(camera, factory);
   const fleet = firstPerson && buildFleet(scene, factory);
@@ -583,19 +589,22 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
       const flight = parcelView?.flight;
       carriedBox.visible = !!flight;
       if (flight) {
-        const t = flight.elapsed / 460;
+        const t = flight.elapsed / flight.duration;
         if (t === 0) {
           camera.localToWorld(launch.set(.19, -.23, -.68));
           landingPoint.set(flight.x, groundAt(flight.x, flight.z) + .22, flight.z);
         }
         carriedBox.position.lerpVectors(launch, landingPoint, t);
-        carriedBox.position.y += 3.4 * t * (1 - t);
+        // Constant gravity between release and the ground-height-adjusted landing.
+        carriedBox.position.y += 4.905 * (flight.duration / 1000) ** 2 * t * (1 - t);
         carriedBox.rotation.x = t * Math.PI * 2;
       }
     }
     if (firstPerson && parcelView) {
+      const placed = parcelView.loose;
+      if (looseParcel) looseParcel(placed?.x ?? 0, placed?.z ?? 0, placed?.count ?? 0, parcelView.kind ?? '', parcelView.address ?? '');
       if (life) life(elapsedSeconds);
-      if (equipment) equipment(parcelView.gear ?? 0, parcelView.count ?? 0, parcelView.speed ?? 0, elapsedSeconds);
+      if (equipment) equipment(parcelView.gear ?? 0, parcelView.count ?? 0, parcelView.speed ?? 0, elapsedSeconds, parcelView.handling);
       if (fleet) fleet(elapsedSeconds, parcelView.gear ?? 0, parcelView.employees ?? 0);
       if (warehouse) warehouse(elapsedSeconds, parcelView.level ?? 0, parcelView.stock);
     }
