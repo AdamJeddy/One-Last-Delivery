@@ -1,8 +1,8 @@
 import { it, expect } from 'vitest';
 import { applyChapterTerrain, restoreChapterTerrain, groundAt } from './chapter-layout';
-import { inRoad } from './avenues';
+import { inRoad, roads } from './avenues';
 import { DISTRICT_SIGNS, LAMP_POINTS } from './chapter-layout';
-import { GROVES, HOMES } from '../shared/neighbourhood';
+import { GROVES, HOMES, courierRoute } from '../shared/neighbourhood';
 import { DISTRICTS } from '../simulation/campaign';
 
 it('provides level building pads and restores the earlier hillside after leaving first person', () => {
@@ -24,4 +24,15 @@ it('keeps the signed driving lanes free of lampposts, signs and tree trunks', ()
     ...GROVES.flatMap(g => g.points.map(([x,z]) => ({x,z})))]) {
     expect(inRoad(x,z), 'obstruction at ' + x + ',' + z).toBe(false);
   }
+});
+
+it('keeps the outer circuit level and connects both outlying addresses', () => {
+  applyChapterTerrain(true);
+  try {
+    for (const [,path] of roads) for (const [x,z] of path) expect(groundAt(x,z)).toBeCloseTo(.2);
+    for (const stop of DISTRICTS.filter(d => d.id === 'orchard' || d.id === 'arcade')) {
+      const path = courierRoute(stop.id, stop);
+      for (const point of path.slice(1,-1)) expect(inRoad(point.x,point.z)).toBe(true);
+    }
+  } finally { restoreChapterTerrain(); }
 });

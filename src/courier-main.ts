@@ -1,6 +1,7 @@
 import { createChapterScene, type ChapterMapSnapshot } from './scene/chapter-scene';
 import { deliveryDoor } from './scene/chapter-markers';
 import { CHAPTER_ANCHORS } from './shared/first-lift';
+import { roads } from './scene/avenues';
 import { createCourierShift } from './simulation/courier-shift';
 import { courierRoute, streetAim } from './shared/neighbourhood';
 import { installSaveTools } from './save-tools';
@@ -400,10 +401,19 @@ function render(delta: number): void {
     map.save();
     map.translate(130,130);
     map.rotate(-yaw);
+    const zoom = state.activeGear >= 3 ? 1.65 : 2.65;
+    map.lineCap = map.lineJoin = 'round';
+    map.strokeStyle = '#79929388';
+    for (const [width, road] of roads) {
+      map.beginPath();
+      for (const [x,z] of road) map.lineTo((x-state.x)*zoom,(z-state.z)*zoom);
+      map.lineWidth = width * zoom;
+      map.stroke();
+    }
     const dot = (x: number, z: number, radius: number, color: string) => {
       const dx = x - state.x;
       const dz = z - state.z;
-      const scale = Math.min(3, 111 / Math.max(.1, Math.hypot(dx,dz)));
+      const scale = Math.min(zoom, 111 / Math.max(.1, Math.hypot(dx,dz)));
       map.fillStyle = color;
       map.beginPath();
       map.arc(dx * scale, dz * scale, radius, 0, 2 * Math.PI);
@@ -411,7 +421,7 @@ function render(delta: number): void {
     };
     if (path) {
       map.beginPath();
-      for (const p of path) map.lineTo((p.x - state.x) * 3, (p.z - state.z) * 3);
+      for (const p of path) map.lineTo((p.x - state.x) * zoom, (p.z - state.z) * zoom);
       map.strokeStyle = '#ffe39c';
       map.lineWidth = 3;
       map.stroke();
@@ -420,7 +430,7 @@ function render(delta: number): void {
       dot(point.x, point.z, 4, '#8ea8ad');
     }
     map.fillStyle = '#65eae2';
-    map.fillRect((14 - state.x) * 3 - 6, (-6 - state.z) * 3 - 6, 12, 12);
+    map.fillRect((14 - state.x) * zoom - 6, (-6 - state.z) * zoom - 6, 12, 12);
     if (parked) dot(parked.x, parked.z, 8, '#f28d62');
     dot(5.3,6.75,7,'#6cd2c5');
     dot(state.target.x,state.target.z,10,'#ffc764');

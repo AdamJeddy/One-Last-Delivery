@@ -1,5 +1,7 @@
 // The street frontage and collision footprint share the same plot.
 export const HOMES = [
+  ...[-61,-55,-49].map((x,i) => ({ x,z:1,paint:[0xb4cbaf,0xe49871,0xffd48b][i] })),
+  ...[-39,-32,-25,-18,-11,12,19,26,33,40].map((x,i) => ({ x,z:-68,paint:[0xf4c586,0x86afa8,0xe19770,0xffdfba][i%4] })),
   { x: -41, z: 1, paint: 0x83aba4 },
   { x: 57, z: -1, paint: 0xf2d7a4 },
   { x: 63, z: -1, paint: 0x97bac6 },
@@ -27,9 +29,9 @@ export function courierRoute(id: string, door: { x: number; z: number }) {
   if (id === 'island') {
     points.push([0, 9], [0, 34], [4, 35], [4, 40]);
   } else if (id === 'orchard') {
-    points.push([-30,7],[-31,1],[-31,-29],[-32,-36],[-39,-40]);
+    points.push([-30,7],[-31,1],[-31,-29],[-32,-36],[-39,-40],[-52,-52],[-61,-60]);
   } else if (id === 'arcade') {
-    points.push([32,7],[32,-24],[39,-31],[45,-37]);
+    points.push([32,7],[32,-24],[39,-31],[45,-37],[53,-47],[59,-60]);
   } else if (id === 'suburb' || id === 'downtown') {
     points.push([-30, 7], [-31, 1], [-31, id === 'suburb' ? -18 : -29]);
   } else if (id === 'industrial' || id === 'airport') {

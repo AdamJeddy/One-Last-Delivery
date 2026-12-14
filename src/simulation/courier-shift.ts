@@ -43,9 +43,9 @@ const obstacles = [
   { left: -29.8, right: -13.1, back: -8.1, front: -3.3 },
   ...DISTRICTS.map(({ x,z }) => ({ left: x - 2.7, right: x + 2.7, back: z - 5.2, front: z - .75 })),
   ...HOMES.map(({ x, z }) => ({ left: x - 2.6, right: x + 2.6, back: z - 2.25, front: z + 2.4 })),
-  { left: 32, right: 42.3, back: -44.3, front: -39.7 },
+  { left: 46, right: 56.3, back: -69.3, front: -64.7 },
   ...Array.from({length:6}, (_,i) => {
-    const x = -33 + i%3*3.6, z = -48 + Math.floor(i/3)*3.5;
+    const x = -55 + i%3*3.6, z = -70 + Math.floor(i/3)*3.5;
     return { left:x-.3, right:x+.3, back:z-.3, front:z+.3 };
   }),
   ...GROVES.flatMap(({ points }) => points.map(([x, z]) => ({
@@ -60,7 +60,7 @@ export function behindBuilding(x: number, z: number) {
 }
 
 function canStand(x: number, z: number): boolean {
-  return Number.isFinite(x) && Number.isFinite(z) && x >= -45 && x <= 64 && z >= -52 && (z <= 11.25 || (Math.abs(x) < 3.05 && z <= 40) || Math.hypot(x, z - 40) < 8.6) &&
+  return Number.isFinite(x) && Number.isFinite(z) && x >= -74 && x <= 76 && z >= -73 && (z <= 11.25 || (Math.abs(x) < 3.05 && z <= 40) || Math.hypot(x, z - 40) < 8.6) &&
     !obstacles.some(({ left, right, back, front }) => x > left && x < right && z > back && z < front);
 }
 

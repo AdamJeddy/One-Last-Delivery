@@ -93,7 +93,7 @@ export function clearTownTerraces(): void {
 export function terrainHeight(x: number, z: number): number {
   // Extend the level building pad beyond the driveable boundary. Only the
   // distant backdrop rises. Avoid a seam under large warehouses and villas.
-  if (levelTown && z >= -62) return .2;
+  if (levelTown && z >= -77) return .2;
   const raw = baseSlopeHeight(z) + wobbleAt(x, z);
   let height = HILL_CAP * Math.tanh(raw / HILL_CAP);
 
@@ -123,7 +123,7 @@ export function terrainHeight(x: number, z: number): number {
     const drowned = smoothstep(COAST_Z - 1.5, COAST_Z + 1.5, z);
     height += (WATER_LEVEL - 1.4 - height) * drowned;
   }
-  return levelTown ? .2 + (height - .2) * smoothstep(62, 95, -z) : height;
+  return levelTown ? .2 + (height - .2) * smoothstep(77, 90, -z) : height;
 }
 
 export interface EnvironmentLayer {

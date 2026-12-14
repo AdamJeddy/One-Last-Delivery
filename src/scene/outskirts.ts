@@ -47,7 +47,7 @@ export function buildOutskirts(scene: THREE.Scene, factory: PrimitiveFactory, ba
           root.add(fruit);
         }
       }
-      for (let i=0;i<11;i++) box(5+i*.92,.11,2,.62,.21,7.4,i%2 ? 0xb58b3c : 0xeac45e);
+      for (let i=0;i<11;i++) box(5+i*.92,.11,-.35,.62,.21,1.85,i%2 ? 0xb58b3c : 0xeac45e);
     } else {
       box(0,3.6,-3,5.72,.3,4.75,teal);
       for (let i=-2;i<=2;i++) {
