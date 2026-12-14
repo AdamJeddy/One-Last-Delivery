@@ -1,0 +1,13 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>One Last Delivery · Art review</title>
+<style>body{background:#faf4e6;color:#14343a;font:16px system-ui;margin:3vw auto;width:94%;max-width:1550px}h1{letter-spacing:-.04em;margin:6px 0}b{letter-spacing:.15em;font-size:12px}main,footer{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}footer{grid-template-columns:repeat(4,1fr)}button,select{cursor:pointer;background:#15353b;color:white;padding:10px;border:0;font:inherit}select{width:100%;margin-bottom:8px}button{padding:0}button:hover,button:focus{outline:4px solid coral}div{aspect-ratio:1.5;background-size:200% 200%}nav{margin:16px 0}nav button{padding:8px 14px}button.active{color:#142d36;background:#ffb35d}@media(max-width:760px){main{grid-template-columns:1fr}footer{grid-template-columns:1fr 1fr}}</style>
+<b>ONE LAST DELIVERY &nbsp; / &nbsp; ART REVIEW</b><h1>One harbour, twelve looks</h1><p>Concept art for the waterfront drive. Choose two styles to compare.</p><main></main><nav>Replace &nbsp; <button>Left</button> <button>Right</button></nav><footer></footer>
+<script>
+const names='Sunlit Low Poly|Clay Miniatures|Painted Coast|Ink & Cel|Pixel Port|Voxel Wharf|Retro 3D|Paper Town|Coastal Realism|Storybook Harbour|Neon Quay|Vintage Travel Print'.split('|');
+const nav=document.querySelectorAll('nav button');
+let side=0;
+function target(n){side=n;nav.forEach((b,i)=>b.classList.toggle('active',i===n))}
+nav.forEach((b,i)=>b.onclick=()=>target(i));target(0);
+function draw(d,i){d.style.backgroundImage='url('+Math.floor(i/4)+'.png)';d.style.backgroundPosition=(i%2*100)+'% '+(Math.floor(i/2)%2*100)+'%'}
+const picks=[0,9].map(i=>{let box=document.createElement('section'),s=document.createElement('select'),d=document.createElement('div');names.forEach((n,j)=>s.add(new Option(String(j+1).padStart(2,'0')+' / '+n)));box.append(s,d);document.querySelector('main').append(box);s.onchange=()=>draw(d,s.selectedIndex);s.selectedIndex=i;s.onchange();return s});
+names.forEach((n,i)=>{let b=document.createElement('button'),d=document.createElement('div');b.setAttribute('aria-label',n);draw(d,i);b.append(d);b.onclick=()=>{picks[side].selectedIndex=i;picks[side].onchange();target(1-side)};document.querySelector('footer').append(b)});
+</script>
