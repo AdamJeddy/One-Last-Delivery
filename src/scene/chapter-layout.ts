@@ -184,8 +184,8 @@ export const CHAPTER_TERRACES: readonly TownTerrace[] = [
  * Installs the chapter terraces before the environment/marker layers sample the
  * ground, and removes them again on dispose. The demo never calls these.
  */
-export function applyChapterTerrain(): void {
-  setTownTerraces(CHAPTER_TERRACES);
+export function applyChapterTerrain(courier = false): void {
+  setTownTerraces(CHAPTER_TERRACES, courier);
 }
 
 export function restoreChapterTerrain(): void {

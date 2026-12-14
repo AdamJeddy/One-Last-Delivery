@@ -28,7 +28,7 @@ const buildings = CHAPTER_ANCHORS
 
 const obstacles = [
   { left: -4.9, right: 4.1, back: -6.5, front: -.55 },
-  { left: 3.2, right: 7.6, back: 3.2, front: 6.1 },
+  { left: 3.2, right: 7.1, back: 1.1, front: 4.16 },
   ...buildings,
   { left: 9.7, right: 12.3, back: -16.5, front: -7 },
   { left: 16.1, right: 29.4, back: -16.5, front: -7 },
@@ -40,12 +40,11 @@ const obstacles = [
     left: x - .55, right: x + .55, back: z - .55, front: z + .55,
   }))),
   { left: -5.85, right: -4.55, back: -.4, front: .95 },
-  { left: 3.15, right: 5.7, back: 1.1, front: 3.1 },
-  { left: 8.05, right: 8.75, back: 3.7, front: 4.5 },
+
 ];
 
 function canStand(x: number, z: number): boolean {
-  return Number.isFinite(x) && Number.isFinite(z) && x >= -45 && x <= 64 && z >= -52 && (z <= 11.25 || (Math.abs(x) < 2.25 && z <= 40) || Math.hypot(x, z - 40) < 8.6) &&
+  return Number.isFinite(x) && Number.isFinite(z) && x >= -45 && x <= 64 && z >= -52 && (z <= 11.25 || (Math.abs(x) < 3.05 && z <= 40) || Math.hypot(x, z - 40) < 8.6) &&
     !obstacles.some(({ left, right, back, front }) => x > left && x < right && z > back && z < front);
 }
 

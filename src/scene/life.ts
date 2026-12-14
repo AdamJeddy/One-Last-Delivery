@@ -31,9 +31,9 @@ import type { PrimitiveFactory } from './primitives';
 import { TAU } from './utils';
 
 /** Lateral distance of the two driving lanes from the waterfront road centre. */
-const ROAD_LANE_OFFSET = 0.82;
+const ROAD_LANE_OFFSET = 1.45;
 /** Inland set-back of the parked cars from the waterfront road centre. */
-const PARKED_INSET = 2.75;
+const PARKED_INSET = 3.85;
 /** The walking model's feet sit on the ground; lift them onto pavement/road inlays. */
 const WALKER_GROUND_LIFT = 0.035;
 const CAR_GROUND_LIFT = 0.05;
@@ -132,7 +132,7 @@ function samplePose(
  * read as driving on the same road the player already knows.
  */
 function waterfrontRoadZ(x: number): number {
-  return x <= 22 ? 5.7 - (x - 6) * 0.0625 : 4.7 - (x - 22) * (1 / 22);
+  return x <= 22 ? 7.2 - (x - 6) / 32 : Math.max(6.3, 6.7 - (x - 22) / 55);
 }
 
 /** One-way quayside circuit: east along the seaward lane, back along the inland one. */
@@ -142,20 +142,20 @@ const WATERFRONT_LOOP: LoopPath = (() => {
     points.push({ x, z: waterfrontRoadZ(x) + ROAD_LANE_OFFSET });
   }
   points.push(
-    { x: 43.4, z: 4.62 },
-    { x: 45.4, z: 4.35 },
-    { x: 45.6, z: 3.65 },
-    { x: 43.8, z: 3.12 },
-    { x: 41.5, z: 3.04 },
+    { x: 43.4, z: 7.7 },
+    { x: 45.4, z: 7.1 },
+    { x: 45.6, z: 5.7 },
+    { x: 43.8, z: 4.9 },
+    { x: 41.5, z: 4.9 },
   );
   for (let x = 40; x >= 12; x -= 4) {
     points.push({ x, z: waterfrontRoadZ(x) - ROAD_LANE_OFFSET });
   }
   points.push(
-    { x: 10.0, z: 4.68 },
-    { x: 9.4, z: 5.28 },
-    { x: 9.9, z: 5.92 },
-    { x: 10.6, z: 6.12 },
+    { x: 10.0, z: 5.7 },
+    { x: 9.4, z: 6.8 },
+    { x: 9.9, z: 7.9 },
+    { x: 10.6, z: 8.4 },
   );
   return createLoopPath(points);
 })();

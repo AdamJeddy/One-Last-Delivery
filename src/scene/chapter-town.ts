@@ -19,6 +19,7 @@ import { HOMES, GROVES } from '../shared/neighbourhood';
 import * as THREE from 'three';
 import type { PrimitiveFactory } from './primitives';
 import { createLabelTexture } from './textures';
+import { isCourierTown } from './terrain';
 import { buildGardens } from './gardens';
 import {
   CHAPTER_ROADS,
@@ -60,6 +61,8 @@ const PAVING_EDGE = 0xaea28c;
 const SHUTTER_TONES = [0x345562, 0x5c7060, 0x8a5044, 0x4f6270, 0x7a5b3a, 0x9b8a6a] as const;
 const TRIM_TONES = [0xe9dfc9, 0xd9c9a8, 0xf1e7d2] as const;
 const PORCH_TONES = [0x6b4a2f, 0x7a583a, 0x835b3f] as const;
+const BRICK_TONES = [0x8a513d, 0x7d4a36, 0x94614a] as const;
+const RAFTER_TONE = 0x5c4530;
 const LANTERN_TONE = 0xffd9a0;
 const NUMERAL_TONE = 0x33291f;
 
@@ -475,13 +478,122 @@ function buildPorchRailings(
   }
 }
 
+/** Shorthand for the per-home part builder used by the roof and dormer passes. */
+type HomePart = (w: number, h: number, d: number, color: number, x: number, y: number, z: number) => THREE.Mesh;
+
+/** Multiplies a palette tone so layered roof courses stay in one colour family. */
+function shadeTone(color: number, factor: number): number {
+  return new THREE.Color(color).multiplyScalar(factor).getHex();
+}
+
 /**
- * The fourteen street-front homes. The shell, roof and windows keep their
- * original proportions; the facade now carries shutters, lintels, a brass
- * number plaque and one of four porch treatments. Every protrusion stops at
- * the shared collision front (local z = 2.4) or sits flush with the facade.
+ * Triangle filling one gable end, authored in the local YZ plane. Both windings
+ * are emitted so the same piece reads from either side of the street.
  */
-function buildHomes({ factory }: ChapterTownOptions, group: THREE.Group): void {
+function createGableGeometry(bag: DisposableBag): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  const vertices = [0, 0, -2.06, 0, 0, 2.06, 0, .97, 0, 0, 0, 2.06, 0, 0, -2.06, 0, .97, 0];
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.computeVertexNormals();
+  bag.add(geometry);
+  return geometry;
+}
+
+/**
+ * Layered gable roof: two shingle courses with a deep eave lip, pale fascia and
+ * bargeboards, exposed rafter tails, a solid gable end and a slate ridge cap.
+ * The ridge height is shared by every home so the street keeps its scale.
+ */
+function buildRoof(
+  home: THREE.Group, factory: PrimitiveFactory, part: HomePart, height: number,
+  paint: number, trimTone: number, roofTone: number, gableGeometry: THREE.BufferGeometry,
+): void {
+  const slope = .42;
+  const rafterTails: InstancePlacement[] = [];
+  for (const side of [-1, 1]) {
+    part(5.2, .22, 2.55, roofTone, 0, height + .43, side * 1.1).rotation.x = side * slope;
+    // The lower course steps out under the eave to thicken the roofline.
+    part(5.32, .08, 2.62, shadeTone(roofTone, .76), 0, height + .41, side * 1.08).rotation.x = side * slope;
+    part(5.36, .13, .12, trimTone, 0, height - .04, side * 2.27);
+    for (const rafterX of [-2.12, -1.06, 0, 1.06, 2.12]) {
+      rafterTails.push({ x: rafterX, y: height - .11, z: side * 2.15 });
+    }
+    for (const end of [-1, 1]) {
+      part(.1, .16, 2.6, trimTone, end * 2.63, height + .43, side * 1.1).rotation.x = side * slope;
+    }
+  }
+  addInstances(
+    home,
+    factory.boxGeometry(.13, .16, .58),
+    factory.standard(RAFTER_TONE, { roughness: .95 }),
+    rafterTails,
+    false,
+  );
+  for (const end of [-1, 1]) {
+    const gable = new THREE.Mesh(gableGeometry, factory.standard(paint));
+    gable.position.set(end * 2.35, height, 0);
+    gable.castShadow = true;
+    gable.receiveShadow = true;
+    home.add(gable);
+  }
+  // Ridge bed and cap, layered two deep over the shingle meeting line.
+  part(5.34, .18, .4, shadeTone(roofTone, .6), 0, height + 1, 0);
+  part(5.4, .06, .22, shadeTone(roofTone, .45), 0, height + 1.11, 0);
+}
+
+/** Brick stacks with corbelled slate caps and clay pots, one or two per home. */
+function buildChimneys(
+  home: THREE.Group, factory: PrimitiveFactory, part: HomePart, height: number, index: number,
+): void {
+  const brick = BRICK_TONES[index % BRICK_TONES.length]!;
+  const stacks = index % 3 === 0
+    ? [{ x: 1.42, z: -.55, h: 1.6 }, { x: -1.5, z: -.85, h: 1.2 }]
+    : [{ x: 1.42, z: -.55, h: index % 2 === 0 ? 1.6 : 1.35 }];
+  for (const stack of stacks) {
+    const baseY = height + .12;
+    const capY = baseY + stack.h;
+    part(.56, stack.h, .58, brick, stack.x, baseY + stack.h / 2, stack.z);
+    part(.66, .1, .68, shadeTone(brick, .82), stack.x, capY + .05, stack.z);
+    part(.74, .08, .76, 0x514b43, stack.x, capY + .14, stack.z);
+    for (const offset of stack.h > 1.5 ? [-.15, .15] : [0]) {
+      const pot = factory.cylinder(.075, .095, .3, 6, 0x3d3a36);
+      pot.position.set(stack.x + offset, capY + .32, stack.z);
+      pot.castShadow = false;
+      home.add(pot);
+    }
+  }
+}
+
+/** Gabled dormer breaking through the front slope, with a warm attic pane. */
+function buildDormer(
+  home: THREE.Group, factory: PrimitiveFactory, part: HomePart, height: number,
+  paint: number, trimTone: number, roofTone: number, x: number,
+): void {
+  part(.86, .48, .84, paint, x, height + .42, 1.2);
+  part(.72, .06, .08, trimTone, x, height + .64, 1.63);
+  const pane = factory.box(.42, .32, .05, 0xffe0b0, {
+    roughness: .4, emissive: 0xffb266, emissiveIntensity: .85,
+  });
+  pane.position.set(x, height + .42, 1.63);
+  pane.castShadow = false;
+  home.add(pane);
+  for (const side of [-1, 1]) {
+    part(1.06, .06, .72, roofTone, x, height + .8, 1.2 + side * .33).rotation.x = side * .4;
+  }
+  part(1.08, .06, .16, shadeTone(roofTone, .6), x, height + .96, 1.2);
+}
+
+/**
+ * The fourteen street-front homes, in one shared cottage scale. Each shell is
+ * topped with a layered gable (shingle courses, pale bargeboards, rafter tails
+ * and a slate ridge cap), then dressed with a dormer, brick stacks, warm
+ * windows, shutters, corner boards and one of four porch treatments. Every
+ * protrusion stops at the shared collision front (local z = 2.4) or sits above
+ * head height, so nothing obstructs the courier.
+ */
+function buildHomes(options: ChapterTownOptions, group: THREE.Group): void {
+  const { bag, factory } = options;
+  const gableGeometry = createGableGeometry(bag);
   HOMES.forEach(({ x, z, paint }, index) => {
     const home = new THREE.Group();
     const base = groundAt(x, z + 2);
@@ -501,17 +613,40 @@ function buildHomes({ factory }: ChapterTownOptions, group: THREE.Group): void {
 
     box(4.9, 1.6, 4.1, 0x86796a, 0, -.5, 0);
     box(4.7, height, 4, paint, 0, height / 2, 0);
+    // Timber water table, storey band and corner boards tie the storeys together.
+    box(4.82, .14, 4.12, trimTone, 0, .31, 0);
+    box(4.78, .1, 4.06, trimTone, 0, 2.52, 0);
+    const cornerBoards: InstancePlacement[] = [];
+    for (const sideX of [-1, 1]) {
+      for (const sideZ of [-1, 1]) {
+        cornerBoards.push({ x: sideX * 2.37, y: height / 2, z: sideZ * 1.97 });
+      }
+    }
+    addInstances(
+      home,
+      factory.boxGeometry(.12, height, .12),
+      factory.standard(trimTone, { roughness: .9 }),
+      cornerBoards,
+      true,
+    );
 
-    // Windows, flanking shutters and head lintels, instanced per house.
+    // Windows, flanking shutters and head lintels, instanced per house. Warm
+    // emissive panes and a cross mullion give each cottage a lived-in glow.
     const shutterPanels: InstancePlacement[] = [];
     const shutterSlats: InstancePlacement[] = [];
     const lintels: InstancePlacement[] = [];
+    const panes: InstancePlacement[] = [];
+    const mullionsV: InstancePlacement[] = [];
+    const mullionsH: InstancePlacement[] = [];
+    const sills: InstancePlacement[] = [];
     for (const side of [-1, 1]) {
       for (const y of [1.55, height - 1.15]) {
         const windowX = side * WINDOW_OFFSET;
         box(1.12, 1.3, .12, 0xffebc6, windowX, y, 2);
-        box(.91, 1.09, .14, 0x345562, windowX, y, 2.04);
-        box(.07, 1.1, .16, 0xf9deb1, windowX, y, 2.08);
+        panes.push({ x: windowX, y, z: 2.04 });
+        mullionsV.push({ x: windowX, y, z: 2.09 });
+        mullionsH.push({ x: windowX, y, z: 2.09 });
+        sills.push({ x: windowX, y: y - .7, z: 2.06 });
         for (const flank of [-1, 1]) {
           const shutterX = windowX + flank * .67;
           shutterPanels.push({ x: shutterX, y, z: 2.025 });
@@ -521,7 +656,6 @@ function buildHomes({ factory }: ChapterTownOptions, group: THREE.Group): void {
         }
         lintels.push({ x: windowX, y: y + .72, z: 2.045 });
       }
-      box(5.2, .22, 2.55, roof, 0, height + .43, side * 1.1).rotation.x = side * .42;
     }
     addInstances(
       home,
@@ -544,14 +678,44 @@ function buildHomes({ factory }: ChapterTownOptions, group: THREE.Group): void {
       lintels,
       false,
     );
+    addInstances(
+      home,
+      factory.boxGeometry(.91, 1.09, .14),
+      factory.standard(0xffdfa8, { roughness: .4, emissive: 0xffb266, emissiveIntensity: .8 }),
+      panes,
+      false,
+    );
+    const mullionTone = factory.standard(0xf9deb1, { roughness: .9 });
+    addInstances(home, factory.boxGeometry(.06, 1.06, .16), mullionTone, mullionsV, false);
+    addInstances(home, factory.boxGeometry(.86, .06, .16), mullionTone, mullionsH, false);
+    addInstances(
+      home,
+      factory.boxGeometry(1.3, .09, .2),
+      factory.standard(trimTone, { roughness: .9 }),
+      sills,
+      false,
+    );
 
-    box(4.7, 1, 2.1, paint, 0, height + .2, 0);
-    box(.56, 1.55, .58, 0x834733, 1.45, height + .88, -.5);
-    box(.68, .08, .7, 0x5f574c, 1.45, height + 1.69, -.5);
-    if (index % 2 === 0) {
-      const chimneyPot = factory.cylinder(.08, .11, .32, 6, 0x3d3a36);
-      chimneyPot.position.set(1.45, height + 1.89, -.5);
-      home.add(chimneyPot);
+    // Layered roof, then dormers and brick stacks that break its silhouette.
+    buildRoof(home, factory, box, height, paint, trimTone, roof, gableGeometry);
+    const dormerXs =
+      height > 5 && index % 2 === 0 ? [-1.16, 1.16] : [index % 2 === 0 ? 1.05 : -1.05];
+    for (const dormerX of dormerXs) {
+      buildDormer(home, factory, box, height, paint, trimTone, roof, dormerX);
+    }
+    buildChimneys(home, factory, box, height, index);
+    if (height > 5) {
+      // Small warm attic panes keep the tall gable ends from going dark.
+      for (const end of [-1, 1]) {
+        const atticPane = factory.box(.06, .4, .3, 0xffe0b0, {
+          roughness: .45,
+          emissive: 0xffb266,
+          emissiveIntensity: .7,
+        });
+        atticPane.position.set(end * 2.4, height + .42, 0);
+        atticPane.castShadow = false;
+        home.add(atticPane);
+      }
     }
 
     // Door, painted casing and the brass street number on the door panel.
@@ -629,13 +793,15 @@ export function buildChapterTown(options: ChapterTownOptions): ChapterTownLayer 
   group.name = 'chapter-town';
   options.scene.add(group);
 
-  buildRoads(options, group);
+  if (!isCourierTown()) buildRoads(options, group);
   plantTrees(options, group);
   buildHomes(options, group);
   buildGardens(options.scene, options.factory);
   for (const plaza of PLAZAS) buildPlaza(options, plaza, group);
-  buildStairsLayer(options, group);
-  for (const plaza of PLAZAS) buildBalustrade(options, plaza, group);
+  if (!isCourierTown()) {
+    buildStairsLayer(options, group);
+    for (const plaza of PLAZAS) buildBalustrade(options, plaza, group);
+  }
   for (const sign of DISTRICT_SIGNS) buildDistrictSign(options, group, sign);
   const lamps: FlickerLamp[] = [];
   for (const point of LAMP_POINTS) {

@@ -20,6 +20,7 @@
  */
 
 import * as THREE from 'three';
+import { buildAvenues } from './avenues';
 import { buildStreets } from './streets';
 import { buildDaylight } from './daylight';
 import { buildLooseParcel } from './loose-parcel';
@@ -264,7 +265,7 @@ export function buildParcelPile(scene: THREE.Scene, factory: PrimitiveFactory): 
   for (let layer = 0; layer < 5; layer += 1) {
     for (let slot = 0; slot < 12 - layer * 2; slot += 1) {
       const x = [5.5, 4.55, 6.45, 3.6][slot % 4];
-      const z = 5.6 - Math.floor(slot / 4) * .94 - layer * .04;
+      const z = 3.66 - Math.floor(slot / 4) * .94 - layer * .04;
       const box = factory.box(.88, .56, .85, slot % 3 === 0 ? 0xc68a55 : 0xb47744);
       box.position.set(x, groundAt(x, z) + .28 + layer * .56, z);
       box.receiveShadow = false;
@@ -290,7 +291,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
   const { canvas, callbacks, parcelStops, firstPerson } = options;
 
   // Chapter terraces must exist before any layer samples terrainHeight.
-  applyChapterTerrain();
+  applyChapterTerrain(firstPerson);
 
   const bag = new DisposableBag();
   const factory = new PrimitiveFactory(bag);
@@ -376,6 +377,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
   // equipment must never leave a frozen silhouette in the shadow map.
   if (firstPerson) {
     buildExpansion(scene, factory);
+    buildAvenues(scene, bag);
     buildStreets(scene, factory);
     batchScenery(scene, [depotBuilding, ...scene.children.slice(townStart)], bag);
   }

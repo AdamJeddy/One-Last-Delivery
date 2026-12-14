@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { WorldLayout } from '../shared/contract';
 import type { PrimitiveFactory } from './primitives';
-import { COAST_Z, terrainHeight, WATER_LEVEL } from './terrain';
+import { COAST_Z, isCourierTown, terrainHeight, WATER_LEVEL } from './terrain';
 import { createLabelTexture } from './textures';
 import { findAnchor, findAnchorOfKind, type DisposableBag } from './utils';
 
@@ -204,7 +204,7 @@ function buildYard(
   pad.rotation.x = -Math.PI / 2;
   pad.position.set(depotAnchor.x, depotAnchor.y + 0.06, depotAnchor.z - 1.0);
   pad.receiveShadow = true;
-  scene.add(pad);
+  if (!isCourierTown()) scene.add(pad);
 
   const crates: Array<[number, number, number, number, number]> = [
     [4.0, 0.85, 1.05, 1.1, 0],
@@ -216,6 +216,7 @@ function buildYard(
   ];
   const yardY = depotAnchor.y;
   for (const [x, z, size, rotation, stack] of crates) {
+    if (isCourierTown() && x > 0) continue;
     addCrate(
       scene,
       factory,
@@ -234,6 +235,7 @@ function buildYard(
   barrelTop.position.set(depotAnchor.x - 5.2, yardY + 0.84, depotAnchor.z - 1.2);
   scene.add(barrelTop);
 
+  if (isCourierTown()) return;
   // A small signpost pointing along the waterfront.
   const postMaterial = factory.standard(0x6b4a2f, { roughness: 0.9 });
   const post = factory.mesh(factory.cylinderGeometry(0.09, 0.11, 2.4, 6), postMaterial);

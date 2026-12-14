@@ -1,0 +1,52 @@
+import * as THREE from 'three';
+import { WATERFRONT_LINE, ROAD_HALF_WIDTH } from './streets';
+import type { DisposableBag } from './utils';
+
+// One surface for all junctions, so overlapping turns have no depth seams.
+export function buildAvenues(scene: THREE.Scene, bag: DisposableBag) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 3072; canvas.height = 1536;
+  const c = canvas.getContext('2d')!;
+  c.scale(20, 20);
+  c.translate(76.8, 64.8);
+  c.lineCap = c.lineJoin = 'round';
+  const roads: [number, ReadonlyArray<readonly [number, number]>][] = [
+    [ROAD_HALF_WIDTH * 2, WATERFRONT_LINE],
+    [6, [[-31,7],[-31,-17],[-31,-30],[-22,-33]]],
+    [5, [[-31,-17],[-36,-19]]],
+    [5.6, [[-31,-10],[-22,-10],[-12,-10],[-5,-13],[4,-13],[8,-8],[10,0],[10,7]]],
+    [5.4, [[-4,-13],[2,-17],[7,-23],[14,-26],[23,-27],[30,-29]]],
+    [6, [[8,-7],[5,-19],[6,-32],[4,-41]]],
+    [6.2, [[32,6],[32,-10],[44,-10],[53,-21],[55,-25]]],
+    [5.6, [[32,-10],[32,-24],[26,-27]]],
+    [6, [[14,6],[14,-6]]],
+    [6.4, [[0,7],[0,11]]],
+  ];
+  for (const [offset, color] of [[.64,'#b6a98e'], [.26,'#e1d6bd'], [0,'#62666a']] as const) {
+    for (const [width, points] of roads) {
+      c.beginPath();
+      for (const [x,z] of points) c.lineTo(x,z);
+      c.lineWidth = width + offset;
+      c.strokeStyle = color;
+      c.stroke();
+    }
+  }
+  c.setLineDash([1.45,1.1]);
+  c.lineWidth = .115;
+  c.strokeStyle = '#efd699';
+  c.lineCap = 'butt';
+  for (const [,points] of roads) {
+    c.beginPath();
+    for (const [x,z] of points) c.lineTo(x,z);
+    c.stroke();
+  }
+  const map = bag.add(new THREE.CanvasTexture(canvas));
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const mesh = new THREE.Mesh(bag.add(new THREE.PlaneGeometry(153.6,76.8)),
+    bag.add(new THREE.MeshStandardMaterial({map,alphaTest:.45,roughness:.98})));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(0,.245,-26.4);
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+}

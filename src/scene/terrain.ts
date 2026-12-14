@@ -70,12 +70,17 @@ let townTerraces: readonly TownTerrace[] = [];
  * calls this, so `terrainHeight` behaves byte-for-byte as it did before and the
  * fallback demo keeps its original ground.
  */
-export function setTownTerraces(terraces: readonly TownTerrace[]): void {
+let levelTown = false;
+export function isCourierTown() { return levelTown; }
+
+export function setTownTerraces(terraces: readonly TownTerrace[], courier = false): void {
+  levelTown = courier;
   townTerraces = terraces;
 }
 
 /** Removes any installed chapter terraces (called when the chapter scene dies). */
 export function clearTownTerraces(): void {
+  levelTown = false;
   townTerraces = [];
 }
 
@@ -86,6 +91,9 @@ export function clearTownTerraces(): void {
  * a plateau above the town.
  */
 export function terrainHeight(x: number, z: number): number {
+  // Extend the level building pad beyond the driveable boundary. Only the
+  // distant backdrop rises. Avoid a seam under large warehouses and villas.
+  if (levelTown && z >= -62) return .2;
   const raw = baseSlopeHeight(z) + wobbleAt(x, z);
   let height = HILL_CAP * Math.tanh(raw / HILL_CAP);
 
@@ -115,7 +123,7 @@ export function terrainHeight(x: number, z: number): number {
     const drowned = smoothstep(COAST_Z - 1.5, COAST_Z + 1.5, z);
     height += (WATER_LEVEL - 1.4 - height) * drowned;
   }
-  return height;
+  return levelTown ? .2 + (height - .2) * smoothstep(62, 95, -z) : height;
 }
 
 export interface EnvironmentLayer {
@@ -174,7 +182,10 @@ function createTerrain(options: EnvironmentOptions): void {
 
     const patch = Math.sin(x * 0.42 + Math.cos(z * 0.37) * 1.7) * Math.cos(z * 0.31 + Math.sin(x * 0.23) * 1.3);
 
-    if (height < 0.9) {
+    if (levelTown && z < 0) {
+      color.copy(grass).lerp(dryGrass, clamp01(.22 + patch * .16));
+      color.lerp(sand, smoothstep(-6, 0, z));
+    } else if (height < 0.9) {
       const pavement = smoothstep(3, COAST_Z - 2, z);
       color.copy(sand).lerp(stone, pavement);
       color.lerp(dryGrass, 0.18 + patch * 0.08);
@@ -599,7 +610,7 @@ export function buildEnvironment(options: EnvironmentOptions): EnvironmentLayer 
   const foamA = createFoamStrip(options, COAST_Z + 1.1, 1.15, 0.34, 0);
   const foamB = createFoamStrip(options, COAST_Z + 2.3, 0.8, 0.22, 1.9);
   createQuay(options);
-  createStreets(options);
+  if (!levelTown) createStreets(options);
   createShoreRocks(options);
   createDistantHills(options);
   const { clouds } = createSky(options);

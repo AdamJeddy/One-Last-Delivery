@@ -50,7 +50,7 @@ describe('first-person courier', () => {
   });
 
   it('keeps the player out of the water and warehouse', () => {
-    const game = createCourierShift(fishDoor, { x: -3, z: 1 });
+    const game = createCourierShift(fishDoor, { x: -4, z: 1 });
     for (let step = 0; step < 10; step += 1) game.move(0, -1, .1);
     expect(game.snapshot().z).toBeGreaterThanOrEqual(-.55);
     for (let step = 0; step < 40; step += 1) game.move(0, 1, .1);

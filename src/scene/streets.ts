@@ -43,7 +43,7 @@ import { COAST_Z, terrainHeight } from './terrain';
 /* ------------------------------------------------------------------------- */
 
 /** Half of the shared milestone-1 waterfront lane ribbon (see terrain.ts). */
-const ROAD_HALF_WIDTH = 1.65;
+export const ROAD_HALF_WIDTH = 3.1;
 /** Height of the roadway above the sampled ground. */
 const ROAD_SURFACE_LIFT = 0.045;
 /** Seaward edge of the promenade. The stone quay cap starts at z ≈ 10.675. */
@@ -95,15 +95,15 @@ const GROUP_NAME = 'streets-layer';
  * authored control points in sync means this layer hugs exactly the road that
  * the environment, the traffic and the handcart already use.
  */
-const WATERFRONT_LINE: ReadonlyArray<readonly [number, number]> = [
+export const WATERFRONT_LINE: ReadonlyArray<readonly [number, number]> = [
   [-78, 7.6],
   [-48, 7.4],
   [-24, 6.9],
   [-8, 6.4],
-  [6, 5.7],
-  [22, 4.7],
-  [44, 3.7],
-  [72, 3.4],
+  [6, 7.2],
+  [22, 6.7],
+  [44, 6.3],
+  [72, 6.3],
 ];
 
 /* ------------------------------------------------------------------------- */

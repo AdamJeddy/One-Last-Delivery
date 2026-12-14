@@ -32,7 +32,7 @@ import { courierRoute } from '../shared/neighbourhood';
 
 import * as THREE from 'three';
 import type { PrimitiveFactory } from './primitives';
-import { terrainHeight } from './terrain';
+import { terrainHeight, isCourierTown } from './terrain';
 import { createLabelTexture } from './textures';
 import { createRibbonGeometry } from './utils';
 
@@ -66,7 +66,7 @@ export const EXPANSION_BRIDGE = {
   x: 0,
   startZ: 11,
   endZ: 40,
-  width: 5,
+  width: 7,
   deckY: 0.2,
 } as const;
 
@@ -599,12 +599,15 @@ function buildRoadNetwork(ctx: ExpansionContext): BuiltRoad[] {
     const samples = curve.getPoints(Math.max(26, spec.points.length * 14));
     for (const sample of samples) sample.y = terrainHeight(sample.x, sample.z) + spec.lift;
 
-    buildRoadRibbon(ctx, spec, samples, spec.width, spec.color, spec.lift);
-    if (spec.dashes) buildRoadDashes(ctx, spec, samples);
-    ctx.corridors.push({ samples, halfWidth: spec.width / 2 });
+    if (!isCourierTown()) {
+      buildRoadRibbon(ctx, spec, samples, spec.width, spec.color, spec.lift);
+      if (spec.dashes) buildRoadDashes(ctx, spec, samples);
+    }
+    ctx.corridors.push({ samples, halfWidth: isCourierTown() ? 3 : spec.width / 2 });
     built.push({ spec, samples });
   }
 
+  if (isCourierTown()) return built;
   // Paved junction aprons hide the seams where branch ribbons overlap.
   addTerrainDisc(ctx, 4, -1, 2.6, 0xc4b08d, 0.095, 24);
   addTerrainDisc(ctx, -14, -9, 2.5, 0xbeaa87, 0.095, 24);
@@ -1650,7 +1653,7 @@ function buildGatewaySign(
   const perpendicularX = -info.tz;
   const perpendicularZ = info.tx;
   const art = districtArt(ctx, district);
-  const boardWidth = road.spec.width + 1.5;
+  const boardWidth = (isCourierTown() ? 6 : road.spec.width) + 1.5;
   const postOffset = boardWidth / 2 - 0.1;
 
   const leftX = info.x + perpendicularX * postOffset;
