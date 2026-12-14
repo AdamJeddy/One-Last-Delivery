@@ -173,3 +173,8 @@
 .depot-shop details p { margin: .6rem 0; line-height: 1.4; }
 .depot-shop form { position: sticky; top: 0; z-index: 1; }
 .depot-shop .stocklist button { min-height: 42px; }
+
+#courier-tip.recovering { top: 78%; }
+@media (pointer: coarse), (max-height: 490px) {
+  #courier-tip.recovering { top: 32%; }
+}

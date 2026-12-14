@@ -2,7 +2,7 @@ import { createChapterScene, type ChapterMapSnapshot } from './scene/chapter-sce
 import { deliveryDoor } from './scene/chapter-markers';
 import { CHAPTER_ANCHORS } from './shared/first-lift';
 import { createCourierShift } from './simulation/courier-shift';
-import { courierRoute } from './shared/neighbourhood';
+import { courierRoute, streetAim } from './shared/neighbourhood';
 import { createSettings } from './courier-settings';
 import { createCourierAudio } from './courier-audio';
 import { createShop } from './courier-shop';
@@ -171,6 +171,7 @@ function takeAction(one = false, throwing = false) {
   }
 
   if (delivered) {
+    returnStreet = streets.find(s => s.stop.id === before.stop.id);
     audio.cue(game.snapshot().complete ? 'finish' : 'delivery');
     receipt = '✓ ' + delivered + ' delivered · +' + (game.snapshot().cash - before.cash) + ' cr' + (after.streak >= 2 ? ' · ' + after.streak + ' in a row' : '');
     receiptUntil = performance.now() + 1600;
@@ -271,11 +272,20 @@ upgrade.addEventListener('click', takeUpgrade);
 
 const runButton = mount.querySelector<HTMLButtonElement>('[data-move="Run"]')!;
 let lastRadar = -Infinity;
+const streets = ROUNDS.map(stop => {
+  const door = 'x' in stop ? stop : deliveryDoor(stop.id);
+  const out = courierRoute(stop.id, door);
+  return { stop, door, out, back: [...out].reverse() };
+});
+let returnStreet = streets.find(s => Math.hypot(s.door.x - atStart.x, s.door.z - atStart.z) <= 6);
 function render(delta: number): void {
   const state = game.snapshot();
   runButton.hidden = state.gearIndex >= 2;
   const distance = Math.hypot(state.target.x - state.x, state.target.z - state.z);
-  const direction = Math.atan2(state.target.x - state.x, state.z - state.target.z);
+  if (state.atShop || state.loose) returnStreet = undefined;
+  const path = state.carrying ? streets.find(s => s.stop.id === state.stop.id)?.out : returnStreet?.back;
+  const aim = path && distance > 6 ? streetAim(path, state) : state.target;
+  const direction = Math.atan2(aim.x - state.x, state.z - aim.z);
   bearing.hidden = state.complete || state.nearby;
   bearing.style.transform = `rotate(${direction - yaw}rad)`;
   text(score, `${(PARCEL_TOTAL - state.delivered).toLocaleString('en-US')} left · ${state.cash} cr`);
@@ -302,8 +312,14 @@ function render(delta: number): void {
       map.arc(dx * scale, dz * scale, radius, 0, 2 * Math.PI);
       map.fill();
     };
-    for (const stop of ROUNDS) {
-      const point = 'x' in stop ? stop : deliveryDoor(stop.id);
+    if (path) {
+      map.beginPath();
+      for (const p of path) map.lineTo((p.x - state.x) * 3, (p.z - state.z) * 3);
+      map.strokeStyle = '#ffe39c';
+      map.lineWidth = 3;
+      map.stroke();
+    }
+    for (const { door: point } of streets) {
       dot(point.x, point.z, 4, '#8ea8ad');
     }
     map.fillStyle = '#65eae2';
@@ -367,6 +383,7 @@ function render(delta: number): void {
     hint = performance.now() < receiptUntil ? receipt : state.nearby ? (touch.matches ? 'Tap Recover' : 'Press E') + ' to collect your load' : 'Return to your load · ' + state.stop.name;
     single.hidden = sort.hidden = true;
   }
+  tip.classList.toggle('recovering', !!state.loose);
   tip.hidden = !hint || !started;
   text(tip, hint);
   interact.hidden = !!flight || !(state.nearby || state.canTopUp) || !started;

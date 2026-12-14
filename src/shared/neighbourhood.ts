@@ -49,3 +49,24 @@ export function courierRoute(id: string, door: { x: number; z: number }) {
   points.push([door.x, door.z]);
   return points.map(([x, z]) => ({ x, y: .1, z }));
 }
+
+type Point = { x: number; z: number };
+
+// Aim along the closest street, stopping the lookahead at sharp corners.
+export function streetAim(path: readonly Point[], player: Point): Point {
+  let best = Infinity;
+  let next = path[path.length - 1];
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1], b = path[i];
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const length = Math.hypot(dx, dz);
+    if (!length) continue;
+    const along = Math.max(0, Math.min(length, ((player.x - a.x) * dx + (player.z - a.z) * dz) / length));
+    const off = Math.hypot(player.x - a.x - dx * along / length, player.z - a.z - dz * along / length);
+    if (off > best) continue;
+    best = off;
+    const t = Math.min(1, (along + 5) / length);
+    next = length - along < .8 && path[i + 1] ? path[i + 1] : { x: a.x + dx * t, z: a.z + dz * t };
+  }
+  return next;
+}

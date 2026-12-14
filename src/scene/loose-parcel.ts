@@ -215,7 +215,7 @@ const STACK_CAPACITY = 6;
 /** Maximum number of address labels kept on the GPU at once. */
 const LABEL_CACHE_LIMIT = 8;
 /** Height of the floating address plate, in world units. */
-const LABEL_HEIGHT = 1.15;
+const LABEL_HEIGHT = .22;
 const PALLET_BASE_WIDTH = 1.6;
 const PALLET_BASE_DEPTH = 1.0;
 const PALLET_LIFT = 0.02;
@@ -614,7 +614,7 @@ export function buildLooseParcel(scene: THREE.Scene, factory: PrimitiveFactory):
       parcel.stamp.material = visual.stamp;
     }
 
-    labelSprite.position.set(0, stackTop + 0.45 + LABEL_HEIGHT * 0.5, 0);
+    labelSprite.position.set(0, stackTop + 0.12 + LABEL_HEIGHT * 0.5, 0);
   };
 
   return update;

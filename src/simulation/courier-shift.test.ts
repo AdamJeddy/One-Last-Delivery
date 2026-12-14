@@ -1,5 +1,5 @@
 import { ROUNDS, TOTAL } from './campaign';
-import { courierRoute } from '../shared/neighbourhood';
+import { courierRoute, streetAim } from '../shared/neighbourhood';
 import { deliveryDoor } from '../scene/chapter-markers';
 import { describe, expect, it } from 'vitest';
 import { createCourierShift } from './courier-shift';
@@ -176,4 +176,11 @@ it('clips a misplaced parcel to the quay and lets the player recover it', () => 
   expect(game.snapshot().loose!.z).toBeLessThanOrEqual(11.25);
   game.recover();
   expect(game.snapshot()).toMatchObject({ streak: 0, carrying: 1, delivered: 0 });
+});
+
+it('directs the player onto the bridge and around the island building in both directions', () => {
+  const path = courierRoute('island', { x: 0, z: 40 });
+  expect(streetAim(path, { x: 0, z: 15 })).toEqual({ x: 0, z: 20 });
+  expect(streetAim(path, { x: 0, z: 34 }).x).toBe(4);
+  expect(streetAim(path.reverse(), { x: 0, z: 15 })).toEqual({ x: 0, z: 10 });
 });
