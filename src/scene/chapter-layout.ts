@@ -378,7 +378,7 @@ export const DISTRICT_SIGNS: readonly DistrictSign[] = [
     label: 'Waterfront',
     kicker: 'Quay · fish · chandlery',
     accentHex: '#35d8c8',
-    point: { x: -8.6, z: 9.1 },
+    point: { x: -10, z: 10.55 },
     facingRad: 0.28,
   },
   {
@@ -386,7 +386,7 @@ export const DISTRICT_SIGNS: readonly DistrictSign[] = [
     label: 'Market Square',
     kicker: 'Bakery · general store',
     accentHex: '#f2a05c',
-    point: { x: -8.0, z: -12.1 },
+    point: { x: -8.0, z: -7.0 },
     facingRad: -0.1,
   },
   {
@@ -394,15 +394,15 @@ export const DISTRICT_SIGNS: readonly DistrictSign[] = [
     label: 'Upper Terrace',
     kicker: 'Post office · lighthouse',
     accentHex: '#ffb14d',
-    point: { x: 20.0, z: -26.0 },
+    point: { x: 20.0, z: -22.0 },
     facingRad: 0.45,
   },
 ];
 
 export const LAMP_POINTS: readonly LampPoint[] = [
-  { x: 9.6, z: -1.4, phase: 0 },
-  { x: -4.6, z: -11.8, phase: 1.7 },
-  { x: 17.5, z: -25.3, phase: 3.1 },
+  { x: 5.2, z: -1.4, phase: 0 },
+  { x: -4.6, z: -8.6, phase: 1.7 },
+  { x: 17.5, z: -22.0, phase: 3.1 },
 ];
 
 /**

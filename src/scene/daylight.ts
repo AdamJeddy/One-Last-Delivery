@@ -490,8 +490,8 @@ function applyDaylight(bindings: SceneBindings, state: DaylightState): void {
 // ---------------------------------------------------------------------------
 
 /** Lamp posts along the promenade, seaward of the waterfront road. */
-const LAMP_XS: readonly number[] = [-40, -30, -18, -8, 2, 12, 22, 32, 42];
-const LAMP_Z = 9.4;
+const LAMP_XS: readonly number[] = [-40, -30, -18, -8, 6, 12, 22, 32, 42];
+const LAMP_Z = 10.95;
 const LAMP_HEIGHT = 3.05;
 const LAMP_HALO_SIZE = 2.4;
 

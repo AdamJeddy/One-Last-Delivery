@@ -17,8 +17,8 @@ export const HOMES = [
 ];
 
 export const GROVES = [
-  { color: 0x9d5f37, points: [[-20, -12], [-18, -13.8], [-16, -22], [-12, -23], [-8, -22]] },
-  { color: 0x315f55, points: [[4, -30], [7, -34], [10, -35], [35, -25], [37, -29], [36, -35]] },
+  { color: 0x9d5f37, points: [[-23, -15], [-21.8, -17], [-16, -22], [-12, -23], [-8, -22]] },
+  { color: 0x315f55, points: [[.2, -31], [10, -33], [11, -35], [38, -21], [40, -23], [32, -33]] },
 ];
 
 // Walk around the parcel stack before joining the quay or the hillside road.

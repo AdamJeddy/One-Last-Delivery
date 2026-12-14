@@ -32,6 +32,7 @@ import { courierRoute } from '../shared/neighbourhood';
 
 import * as THREE from 'three';
 import type { PrimitiveFactory } from './primitives';
+import { inRoad } from './avenues';
 import { terrainHeight, isCourierTown } from './terrain';
 import { createLabelTexture } from './textures';
 import { createRibbonGeometry } from './utils';
@@ -303,6 +304,7 @@ function distanceToPath(x: number, z: number, path: readonly THREE.Vector3[]): n
 
 /** True when a prop at (x, z) leaves the authored paths and lots free. */
 function propClear(ctx: ExpansionContext, x: number, z: number, radius: number): boolean {
+  if (isCourierTown() && inRoad(x, z, radius + .25)) return false;
   for (const corridor of ctx.corridors) {
     if (distanceToPath(x, z, corridor.samples) < corridor.halfWidth + 0.45 + radius) {
       return false;

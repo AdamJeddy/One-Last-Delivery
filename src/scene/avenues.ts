@@ -2,15 +2,7 @@ import * as THREE from 'three';
 import { WATERFRONT_LINE, ROAD_HALF_WIDTH } from './streets';
 import type { DisposableBag } from './utils';
 
-// One surface for all junctions, so overlapping turns have no depth seams.
-export function buildAvenues(scene: THREE.Scene, bag: DisposableBag) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 3072; canvas.height = 1536;
-  const c = canvas.getContext('2d')!;
-  c.scale(20, 20);
-  c.translate(76.8, 64.8);
-  c.lineCap = c.lineJoin = 'round';
-  const roads: [number, ReadonlyArray<readonly [number, number]>][] = [
+export const roads: [number, ReadonlyArray<readonly [number, number]>][] = [
     [ROAD_HALF_WIDTH * 2, WATERFRONT_LINE],
     [6, [[-31,7],[-31,-17],[-31,-30],[-22,-33]]],
     [5, [[-31,-17],[-36,-19]]],
@@ -24,6 +16,24 @@ export function buildAvenues(scene: THREE.Scene, bag: DisposableBag) {
     [6, [[32,-24],[39,-31],[45,-37]]],
     [6.4, [[0,7],[0,11]]],
   ];
+
+export function inRoad(x:number, z:number, margin = .4) {
+  return roads.some(([width,path]) => path.slice(1).some(([bx,bz],i) => {
+    const [ax,az] = path[i];
+    const dx=bx-ax, dz=bz-az;
+    const t = Math.max(0,Math.min(1, ((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));
+    return Math.hypot(x-ax-t*dx,z-az-t*dz) < width/2 + margin;
+  }));
+}
+
+// One surface for all junctions, so overlapping turns have no depth seams.
+export function buildAvenues(scene: THREE.Scene, bag: DisposableBag) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 3072; canvas.height = 1536;
+  const c = canvas.getContext('2d')!;
+  c.scale(20, 20);
+  c.translate(76.8, 64.8);
+  c.lineCap = c.lineJoin = 'round';
   for (const [offset, color] of [[.64,'#b6a98e'], [.26,'#e1d6bd'], [0,'#62666a']] as const) {
     for (const [width, points] of roads) {
       c.beginPath();
