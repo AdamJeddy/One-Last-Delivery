@@ -131,3 +131,16 @@ it('persists purchased equipment and rewards sorting once per load', () => {
   const restored = createCourierShift(deliveryDoor, game.serialize());
   expect(restored.snapshot()).toMatchObject({ gearIndex: 1, cash: 15, sorted: true, sortedLoads: 1 });
 });
+
+it('limits sprint to walking gear and stops footsteps at the quay edge', () => {
+  for (const gear of [0,1,2,3,6]) {
+    const game = createCourierShift(fishDoor, { version: 2, gear, x: 0, z: 8 });
+    game.move(1, 0, .1);
+    const walking = game.snapshot().speed;
+    game.move(1, 0, .1, true);
+    expect(game.snapshot().speed).toBeCloseTo(walking * (gear < 2 ? 1.55 : 1));
+  }
+  const edge = createCourierShift(fishDoor, { x: 10, z: 11.25 });
+  edge.move(0, 1, .1, true);
+  expect(edge.snapshot().speed).toBe(0);
+});

@@ -147,10 +147,11 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
       sortedLoads++;
       cash += 15;
     },
-    move(east: number, south: number, seconds: number) {
+    move(east: number, south: number, seconds: number, sprint = false) {
       const dt = Math.min(.1, Math.max(0, seconds));
       const magnitude = Math.hypot(east, south);
-      const maximum = EQUIPMENT[gear].speed * (1 + boost * .12);
+      const startX = x, startZ = z;
+      const maximum = EQUIPMENT[gear].speed * (1 + boost * .12) * (sprint && gear < 2 ? 1.55 : 1);
       speed = Math.min(maximum, magnitude * maximum);
       const steps = Math.max(1, Math.ceil(speed * dt / .3));
       const scale = dt * maximum / Math.max(1, magnitude) / steps;
@@ -158,6 +159,7 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
         if (canStand(x + east * scale, z)) x += east * scale;
         if (canStand(x, z + south * scale)) z += south * scale;
       }
+      speed = dt ? Math.hypot(x - startX, z - startZ) / dt : 0;
     },
     tick(ms: number) {
       if (delivered >= TOTAL || !Number.isFinite(ms) || ms <= 0) return;

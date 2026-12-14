@@ -42,6 +42,7 @@ mount.innerHTML = `
     <button id="courier-upgrade"  type="button" hidden></button>
   </section>
   <div class="courier-pad" aria-label="Movement controls">
+    <button type="button" data-move="ShiftLeft" aria-label="Sprint">Run</button>
     <button type="button" data-move="KeyW" aria-label="Move forward">↑</button>
     <button type="button" data-move="KeyA" aria-label="Move left">←</button>
     <button type="button" data-move="KeyS" aria-label="Move backward">↓</button>
@@ -57,8 +58,8 @@ mount.innerHTML = `
     <section>
       <h2>Clear the parcel pile</h2>
       <p>Pick up a parcel right where you start. Follow the arrow to the delivery mat. Earn 30 credits to buy a backpack at the depot.</p>
-      <p class="courier-desktop-guide"><kbd>WASD</kbd> walk · Mouse look · <kbd>E</kbd> pick up or drop off</p>
-      <p class="courier-touch-guide">Hold the arrows to walk. Drag the view to look around.</p>
+      <p class="courier-desktop-guide"><kbd>WASD</kbd> walk · <kbd>Shift</kbd> sprint · Mouse look · <kbd>E</kbd> pick up or drop off</p>
+      <p class="courier-touch-guide">Hold ↑ to walk. Hold ↑ and Run to sprint. Drag the view to look around.</p>
       <button id="courier-start" type="button">Start walking</button>
     </section>
   </div>`;
@@ -109,6 +110,12 @@ let yaw = Math.atan2(atStart.target.x - atStart.x, atStart.z - atStart.target.z)
 let pitch = -.1;
 let started = false;
 let velocity = 0;
+let east = 0;
+let south = 0;
+function stopMotion() {
+  keys.clear();
+  velocity = east = south = 0;
+}
 let tossTime = 0;
 let guideId = '';
 let guides: ChapterMapSnapshot['previews'] = [];
@@ -169,7 +176,7 @@ mount.querySelector('#courier-start')!.addEventListener('click', () => {
 });
 document.addEventListener('keydown', (event) => {
   if (!started || settings.paused || shop.open || game.snapshot().complete || event.metaKey || event.ctrlKey || event.altKey) return;
-  if (/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(event.code)) {
+  if (/^(ShiftLeft|ShiftRight|Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(event.code)) {
     event.preventDefault();
     keys.add(event.code);
   }
@@ -187,7 +194,7 @@ document.addEventListener('keydown', (event) => {
   }
 });
 document.addEventListener('keyup', (event) => keys.delete(event.code));
-window.addEventListener('blur', () => keys.clear());
+window.addEventListener('blur', stopMotion);
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement !== canvas) keys.clear();
 });
@@ -375,8 +382,7 @@ function frame(now: number): void {
   previous = now;
   if (!document.hidden) {
     if (settings.paused || shop.open) {
-      keys.clear();
-      velocity = 0;
+      stopMotion();
       audio.update(0, 0, 0);
       requestAnimationFrame(frame);
       return;
@@ -389,14 +395,19 @@ function frame(now: number): void {
       const forward = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
       const right = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
       if (game.snapshot().gearIndex >= 3) {
+        east = south = 0;
         const acceleration = forward ? 2.6 : 4;
         velocity += Math.max(-s * acceleration, Math.min(s * acceleration, forward - velocity));
         yaw += right * s * 2.2 * (velocity < 0 ? -1 : 1);
         game.move(Math.sin(yaw) * velocity, -Math.cos(yaw) * velocity, s);
       } else {
         velocity = 0;
-        game.move(Math.sin(yaw) * forward + Math.cos(yaw) * right,
-          -Math.cos(yaw) * forward + Math.sin(yaw) * right, s);
+        const norm = Math.max(1, Math.hypot(forward, right));
+        const blend = 1 - Math.exp(-(forward || right ? 16 : 26) * s);
+        east += ((Math.sin(yaw) * forward + Math.cos(yaw) * right) / norm - east) * blend;
+        south += ((-Math.cos(yaw) * forward + Math.sin(yaw) * right) / norm - south) * blend;
+        if (Math.hypot(east, south) < .005) east = south = 0;
+        game.move(east, south, s, keys.has('ShiftLeft') || keys.has('ShiftRight'));
       }
       if (now - savedAt > 2500) { save(); savedAt = now; }
     }
