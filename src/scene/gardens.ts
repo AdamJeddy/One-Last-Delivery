@@ -248,21 +248,21 @@ function buildHomeGarden(root: THREE.Group, factory: PrimitiveFactory, index: nu
   const leaves: Placement[] = [];
   const blossoms: Placement[] = [];
   const stems: Placement[] = [];
-  const bedCenters = [-1.6, 1.6];
+  const bedCenters = [-1.66, 1.66];
 
   // Soil beds and the garden boundary, one half on either side of the path.
   for (const centerX of bedCenters) {
-    const soilY = runGround(home.x, home.z, base, centerX - 0.7, centerX + 0.7, BED_Z);
-    const soil = factory.box(1.44, 0.09, 0.3, SOIL_TONE, { roughness: 1 });
+    const soilY = runGround(home.x, home.z, base, centerX - 0.66, centerX + 0.66, BED_Z);
+    const soil = factory.box(1.32, 0.09, 0.3, SOIL_TONE, { roughness: 1 });
     soil.position.set(centerX, soilY + 0.05, BED_Z);
     garden.add(soil);
     buildFenceRun(
       garden,
       factory,
       style,
-      centerX - 0.72,
-      centerX + 0.72,
-      runGround(home.x, home.z, base, centerX - 0.72, centerX + 0.72, FENCE_Z),
+      centerX - 0.66,
+      centerX + 0.66,
+      runGround(home.x, home.z, base, centerX - 0.66, centerX + 0.66, FENCE_Z),
     );
   }
 
@@ -271,7 +271,7 @@ function buildHomeGarden(root: THREE.Group, factory: PrimitiveFactory, index: nu
     const count = 4 + ((index + (centerX > 0 ? 1 : 0)) % 3);
     for (let flower = 0; flower < count; flower += 1) {
       const t = (flower + 0.5) / count;
-      const localX = centerX - 0.6 + t * 1.2 + (noise(index, flower + 3) - 0.5) * 0.1;
+      const localX = centerX - 0.55 + t * 1.1 + (noise(index, flower + 3) - 0.5) * 0.1;
       const localZ = BED_Z + (noise(index, flower * 2 + 11) - 0.5) * 0.14;
       addFlower(
         leaves,
@@ -356,7 +356,7 @@ function buildHomeGarden(root: THREE.Group, factory: PrimitiveFactory, index: nu
 
   // Potted plants flank the front path inside the beds.
   for (const side of [-1, 1]) {
-    const potX = side * 1.02;
+    const potX = side * 1.12;
     const potY = ground(potX, BED_Z);
     const pot = factory.cylinder(0.13, 0.1, 0.22, 7, 0x8a5a3e, { roughness: 0.95 });
     pot.position.set(potX, potY + 0.11, BED_Z);

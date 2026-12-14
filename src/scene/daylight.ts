@@ -152,7 +152,7 @@ const PALETTE: readonly PaletteStop[] = [
     // 7:54 - deep night: the darkest stop, still lit enough to deliver parcels.
     t: 0.79,
     horizon: 0x0d1626, fog: 0x121c30, skyTint: 0x1a2947, cloud: 0x33415c,
-    hemisphereSky: 0x4c6daa, hemisphereGround: 0x141a29, hemisphereIntensity: 0.6,
+    hemisphereSky: 0x678acc, hemisphereGround: 0x26344b, hemisphereIntensity: 0.76,
     key: 0x9db8ff, keyIntensity: 0.72,
     fill: 0x6782c4, fillIntensity: 0.32,
     sun: 0x000000, sunAmount: 0,
@@ -330,6 +330,8 @@ interface SceneBindings {
   readonly skyMaterial: THREE.MeshBasicMaterial | null;
   readonly cloudMaterial: THREE.MeshBasicMaterial | null;
   readonly sunSprite: THREE.Sprite | null;
+  /** The sun's baked glow map, reused by the moon and lamp halos when present. */
+  readonly glowTexture: THREE.Texture | null;
   readonly hemisphere: THREE.HemisphereLight | null;
   readonly ambient: THREE.AmbientLight | null;
   readonly keyLight: THREE.DirectionalLight;
@@ -379,6 +381,7 @@ function bindScene(scene: THREE.Scene): SceneBindings {
   let skyMaterial: THREE.MeshBasicMaterial | null = null;
   let cloudMaterial: THREE.MeshBasicMaterial | null = null;
   let sunSprite: THREE.Sprite | null = null;
+  let glowTexture: THREE.Texture | null = null;
 
   scene.traverse((object) => {
     if (object instanceof THREE.HemisphereLight) {
@@ -390,7 +393,10 @@ function bindScene(scene: THREE.Scene): SceneBindings {
     } else if (object instanceof THREE.PointLight) {
       pointLightCount += 1;
     } else if (object instanceof THREE.Sprite) {
-      if (object.scale.x >= SUN_SPRITE_MIN_SCALE) sunSprite ??= object;
+      if (!sunSprite && object.scale.x >= SUN_SPRITE_MIN_SCALE) {
+        sunSprite = object;
+        glowTexture = object.material.map ?? null;
+      }
     } else if (object instanceof THREE.Mesh) {
       const material = object.material;
       if (material instanceof THREE.MeshBasicMaterial) {
@@ -441,6 +447,7 @@ function bindScene(scene: THREE.Scene): SceneBindings {
     skyMaterial,
     cloudMaterial,
     sunSprite,
+    glowTexture,
     hemisphere: resolvedHemisphere,
     ambient: resolvedAmbient,
     keyLight,
@@ -534,7 +541,11 @@ function createStarGeometry(): THREE.BufferGeometry {
  * Everything is created once; `update` only writes colours/opacities/
  * visibility and never touches scene graphs or matrices.
  */
-function createNightLightRig(scene: THREE.Scene, pointLightCount: number): NightLightRig {
+function createNightLightRig(
+  scene: THREE.Scene,
+  pointLightCount: number,
+  sharedGlowTexture: THREE.Texture | null,
+): NightLightRig {
   const lampCount = LAMP_XS.length;
 
   const root = new THREE.Group();
@@ -587,7 +598,7 @@ function createNightLightRig(scene: THREE.Scene, pointLightCount: number): Night
   glowGroup.visible = false;
   root.add(glowGroup);
 
-  const glowTexture = createGlowTexture();
+  const glowTexture = sharedGlowTexture ?? createGlowTexture();
   const haloGeometry = new THREE.BufferGeometry();
   haloGeometry.setAttribute('position', new THREE.BufferAttribute(haloPositions, 3));
   const haloMaterial = new THREE.PointsMaterial({
@@ -714,7 +725,10 @@ export function buildDaylight(scene: THREE.Scene): (seconds: number) => void {
   const update = (seconds: number): void => {
     if (!runtime) {
       const bindings = bindScene(scene);
-      runtime = { bindings, night: createNightLightRig(scene, bindings.pointLightCount) };
+      runtime = {
+        bindings,
+        night: createNightLightRig(scene, bindings.pointLightCount, bindings.glowTexture),
+      };
     }
     const safeSeconds = Number.isFinite(seconds) ? seconds : 0;
     sampleDaylight(cycleFraction(safeSeconds), state);

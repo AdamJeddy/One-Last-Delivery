@@ -610,13 +610,13 @@ function buildHomes({ factory }: ChapterTownOptions, group: THREE.Group): void {
     }
 
     // Porch-post lantern: warm emissive pane, no extra scene light.
-    box(.16, .22, .1, 0x3d4145, postX, 2.0, 2.32);
+    box(.16, .22, .1, 0x3d4145, postX, 2.0, 2.29);
     const glow = factory.box(.12, .16, .05, LANTERN_TONE, {
       roughness: .4,
       emissive: 0xffbf6b,
       emissiveIntensity: 1.2,
     });
-    glow.position.set(postX, 2.0, 2.37);
+    glow.position.set(postX, 2.0, 2.355);
     glow.castShadow = false;
     home.add(glow);
 
