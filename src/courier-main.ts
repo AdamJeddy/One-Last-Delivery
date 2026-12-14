@@ -245,7 +245,7 @@ function render(delta: number): void {
   if (state.complete && ending.hidden && started) {
     document.exitPointerLock?.();
     ending.hidden = false;
-    text(stats, `${state.trips} personal trips · ${state.auto} staff deliveries · ${state.cash} cr`);
+    text(stats, `${state.trips} personal trip${state.trips === 1 ? '' : 's'} · Staff delivered ${state.auto} · ${state.cash} cr`);
   }
   map.clearRect(0,0,260,260);
   map.save();

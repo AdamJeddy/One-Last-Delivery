@@ -2,7 +2,14 @@
 
 A 3D browser incremental game about clearing a depot full of parcels in a hillside town.
 
-Run `npm ci` followed by `npm run dev` and open the URL printed by Vite. The first-person shift starts on foot with 300 parcels at the depot. Walk with **WASD**, look with the mouse, and press **E** near the depot pile or the marked delivery door to pick up or drop off parcels. Use **F** for one parcel and **R** to return your load at the depot. On touch screens, hold the movement arrows and drag the view. Unlock the handcart and cargo bike by completing deliveries, then equip them at the depot with **Q**. Progress saves in the current browser.
+Run `npm ci` followed by `npm run dev` and open the URL printed by Vite. The first-person campaign starts on foot with 10,000 parcels. The first 300 serve six town stops. The next five districts take you from Garden Row to Air Cargo. Deliver the last parcel to Island Light yourself.
+
+- Walk with **WASD**, look with the mouse and press **E** beside the taped boxes. Follow the arrow and minimap to the marked mat and press **E** again. On touch screens, hold the arrows and drag the view.
+- Use **F** for one parcel and **R** to return a load at the depot. Face a nearby door and press **Space** to toss an eligible load.
+- Press **Q** at the pile or warehouse to buy equipment, improve sorting and hire couriers. With the cargo bike or a larger vehicle, use **W/S** to drive and **A/D** to steer.
+- Press **T** in the warehouse before pickup to sort the next load for a bonus. Press **P** to pause. Progress saves in this browser.
+
+See the [asset sheets and campaign map](docs/town-review.pdf) for the stops, vehicles and sorting bay.
 
 Add `?chapter=parcels` for the overhead dispatch prototype, `?chapter=first-lift` to open **The First Lift** with its existing save, or `?chapter=waterfront` for the earlier eight-parcel demo.
 
