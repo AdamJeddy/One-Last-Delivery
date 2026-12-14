@@ -1,5 +1,7 @@
 // The street frontage and collision footprint share the same plot.
 export const HOMES = [
+  ...[-79,-73.5].map((x,i) => ({ x,z:0,paint:[0x588c96,0xeb8352][i] })),
+  { x:-76,z:-18,paint:0xf2cc81 },
   ...[-61,-55,-49].map((x,i) => ({ x,z:1,paint:[0xb4cbaf,0xe49871,0xffd48b][i] })),
   ...[-39,-32,-25,-18,-11,12,19,26,33,40].map((x,i) => ({ x,z:-68,paint:[0xf4c586,0x86afa8,0xe19770,0xffdfba][i%4] })),
   { x: -41, z: 1, paint: 0x83aba4 },
@@ -25,6 +27,7 @@ export const LANDMARKS = [
 ];
 
 export const GROVES = [
+  { color: 0x245952, points: [-23,-17,-11,-5,1,7].map(z => [-90,z]) },
   { color: 0x4d844d, points: [-63,-61,-53,-48,-43].map((x,i) => [x,-18+i%2*2]) },
   { color: 0x39705c, points: [-37,-30,-23,-16,-9,9,16,23,30,37].map(x => [x,-54]) },
   { color: 0xb86b3f, points: [-42,-37,-32,-27,-22].map(z => [65,z]) },

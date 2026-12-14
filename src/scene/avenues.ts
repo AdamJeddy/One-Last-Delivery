@@ -17,7 +17,8 @@ export const roads: [number, ReadonlyArray<readonly [number, number]>][] = [
     [6.8, [[-68,7.5],[-68,-47],[-65,-57],[-61,-60],[59,-60],[66,-56],[70,-48],[70,7]]],
     [6.2, [[-39,-40],[-52,-52],[-61,-60]]],
     [6.2, [[45,-37],[53,-47],[59,-60]]],
-    [6, [[-68,-10],[-31,-10]]],
+    [6.6, [[-78,7.6],[-82,7],[-85,4],[-85,-22],[-82,-26],[-68,-26]]],
+    [6, [[-85,-10],[-68,-10],[-31,-10]]],
     [6, [[44,-10],[70,-10]]],
     [6.4, [[0,7],[0,11]]],
   ];
@@ -36,8 +37,8 @@ export function buildAvenues(scene: THREE.Scene, bag: DisposableBag) {
   const canvas = document.createElement('canvas');
   canvas.width = 3072; canvas.height = 1536;
   const c = canvas.getContext('2d')!;
-  c.scale(18, 18);
-  c.translate(1536/18, 1536/18 - 12);
+  c.scale(16, 18);
+  c.translate(1536/16, 1536/18 - 12);
   c.lineCap = c.lineJoin = 'round';
   for (const [offset, color] of [[.64,'#b6a98e'], [.26,'#e1d6bd'], [0,'#62666a']] as const) {
     for (const [width, points] of roads) {
@@ -60,7 +61,7 @@ export function buildAvenues(scene: THREE.Scene, bag: DisposableBag) {
   const map = bag.add(new THREE.CanvasTexture(canvas));
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
-  const mesh = new THREE.Mesh(bag.add(new THREE.PlaneGeometry(3072/18,1536/18)),
+  const mesh = new THREE.Mesh(bag.add(new THREE.PlaneGeometry(3072/16,1536/18)),
     bag.add(new THREE.MeshStandardMaterial({map,alphaTest:.45,roughness:.98})));
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(0,.245,12-768/18);

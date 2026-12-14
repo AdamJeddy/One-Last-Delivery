@@ -61,7 +61,7 @@ export function behindBuilding(x: number, z: number) {
 }
 
 function canStand(x: number, z: number): boolean {
-  return Number.isFinite(x) && Number.isFinite(z) && x >= -74 && x <= 76 && z >= -73 && (z <= 11.25 || (Math.abs(x) < 3.05 && z <= 40) || Math.hypot(x, z - 40) < 8.6) &&
+  return Number.isFinite(x) && Number.isFinite(z) && x >= (z >= -31 ? -91 : -74) && x <= 76 && z >= -73 && (z <= 11.25 || (Math.abs(x) < 3.05 && z <= 40) || Math.hypot(x, z - 40) < 8.6) &&
     !obstacles.some(({ left, right, back, front }) => x > left && x < right && z > back && z < front);
 }
 
