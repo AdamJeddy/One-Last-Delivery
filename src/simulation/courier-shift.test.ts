@@ -156,3 +156,24 @@ it('loads one at a time or fills the remaining backpack without duplicating stoc
   game.returnLoad();
   expect(game.snapshot()).toMatchObject({ carrying: 0, stock: 10000 });
 });
+
+it('keeps upgraded capacity, reputation and milestone credits across a checkpoint', () => {
+  const game = createCourierShift(fishDoor, { version: 2, gear: 1, delivered: 5, cash: 190 });
+  expect(game.purchase('reach')).toBe(true);
+  expect(game.purchase('strength')).toBe(true);
+  expect(game.purchase('handling')).toBe(true);
+  game.interact();
+  const atDoor = createCourierShift(fishDoor, { ...game.serialize(), ...fishDoor() });
+  expect(atDoor.snapshot()).toMatchObject({ carrying: 5, pickupRadius: 9, handling: 1, cash: 0 });
+  atDoor.interact();
+  const resumed = createCourierShift(fishDoor, atDoor.serialize());
+  expect(resumed.snapshot()).toMatchObject({ cash: 85, reputation: 5, delivered: 10, streak: 1 });
+});
+
+it('clips a misplaced parcel to the quay and lets the player recover it', () => {
+  const game = createCourierShift(fishDoor, { version: 2, x: 10, z: 10, carrying: 1, streak: 4 });
+  game.drop(Math.PI, 6);
+  expect(game.snapshot().loose!.z).toBeLessThanOrEqual(11.25);
+  game.recover();
+  expect(game.snapshot()).toMatchObject({ streak: 0, carrying: 1, delivered: 0 });
+});
