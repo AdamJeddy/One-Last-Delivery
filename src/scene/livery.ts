@@ -41,11 +41,11 @@ export function brandFleet(scene: THREE.Scene, factory: PrimitiveFactory, bag: D
     }
   }
   let previous = '';
-  return (company: string, theme: number, retro = false) => {
+  return (company: string, theme: number, retro = false, open = false) => {
+    for (const group of rear) group.visible = retro && !open;
     const key = company + '/' + theme + '/' + retro;
     if (key === previous) return;
     previous = key;
-    for (const group of rear) group.visible = retro;
     if (retro) {
       const red = ['#b2362c','#245075','#5d3150'][theme] ?? '#b2362c';
       c.fillStyle = '#e6d6b6';
