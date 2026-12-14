@@ -184,3 +184,10 @@ it('directs the player onto the bridge and around the island building in both di
   expect(streetAim(path, { x: 0, z: 34 }).x).toBe(4);
   expect(streetAim(path.reverse(), { x: 0, z: 15 })).toEqual({ x: 0, z: 10 });
 });
+
+it('previews strength-adjusted equipment capacity before purchase', () => {
+  const game = createCourierShift(fishDoor, { version: 2, gear: 1, strength: 2, cash: 100 });
+  expect(game.snapshot().next?.capacity).toBe(14);
+  game.upgrade();
+  expect(game.snapshot().maxLoad).toBe(14);
+});

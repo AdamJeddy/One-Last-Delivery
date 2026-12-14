@@ -72,7 +72,7 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
   const rep = ROUNDS.map((_, i) => integer(data.rep?.[i], TOTAL));
   const districtIndex = () => ROUNDS.indexOf(roundAt(delivered));
   const pickupRadius = () => PICKUP_RADIUS + 1.5 * reach;
-  const maxLoad = () => EQUIPMENT[gear].capacity + (gear ? strength * Math.ceil(EQUIPMENT[gear].capacity / 5) : 0);
+  const maxLoad = (index = gear) => EQUIPMENT[index].capacity + (index ? strength * Math.ceil(EQUIPMENT[index].capacity / 5) : 0);
   let assignment = integer(data.assignment, 2);
   let carrying = integer(data.carrying, Math.min(maxLoad(), roundAt(delivered).through - delivered));
   const savedLoose = data.loose;
@@ -245,7 +245,8 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
     upgrade() { purchase('gear'); },
     snapshot() {
       const complete = delivered === TOTAL;
-      const next = EQUIPMENT[gear + 1] as typeof EQUIPMENT[number] | undefined;
+      const nextGear = EQUIPMENT[gear + 1];
+      const next = nextGear && strength ? { ...nextGear, capacity: maxLoad(gear + 1) } : nextGear;
       return {
         reach, strength, handling, streak, reputation: rep[districtIndex()], pickupRadius: pickupRadius(), maxLoad: maxLoad(),
         x, z, delivered, carrying, complete, nearby: !complete && inReach(),

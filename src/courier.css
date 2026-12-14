@@ -178,3 +178,13 @@
 @media (pointer: coarse), (max-height: 490px) {
   #courier-tip.recovering { top: 32%; }
 }
+
+.depot-shop .skill-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.skill-row .ranks { letter-spacing: 1px; color: #ffc865; }
+.skill-row b { font-size: 12px; min-width: 48px; text-align: right; }

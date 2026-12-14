@@ -33,10 +33,24 @@ export function createShop(game: ReturnType<typeof createCourierShift>, changed:
     const list = dialog.querySelector('.stocklist')!;
     function offer(key: keyof typeof state.prices, name: string) {
       const price = state.prices[key];
-      if (!price) return;
+      const skill = key === 'reach' || key === 'strength' || key === 'handling' || key === 'boost';
+      if (!price && !skill) return;
       const button = document.createElement('button');
-      button.textContent = name + ' · ' + price + ' cr';
-      button.disabled = state.cash < price;
+      const locked = key === 'strength' && !state.gearIndex;
+      if (skill) {
+        const rank = state[key];
+        button.className = 'skill-row';
+        const label = document.createElement('span');
+        label.textContent = name;
+        const meter = document.createElement('span');
+        meter.className = 'ranks';
+        meter.setAttribute('aria-label', 'Level ' + rank + ' of 3');
+        meter.textContent = '◆'.repeat(rank) + '◇'.repeat(3 - rank);
+        const cost = document.createElement('b');
+        cost.textContent = locked ? 'Needs pack' : price ? price + ' cr' : 'Mastered';
+        button.append(label, meter, cost);
+      } else button.textContent = name + ' · ' + price + ' cr';
+      button.disabled = !price || state.cash < price;
       button.onclick = () => {
         if (game.purchase(key)) changed();
         draw();
@@ -52,9 +66,9 @@ export function createShop(game: ReturnType<typeof createCourierShift>, changed:
     if (state.next) offer('gear', state.next.name + ' · ' + state.next.capacity + ' per load');
     section('Courier skills');
     offer('reach', 'Reach · +1.5 m at depot');
-    offer('strength', 'Strength · +20% base capacity, rounded up');
-    offer('handling', 'Quick hands · faster loading and unloading');
-    offer('boost', 'Travel 12% faster');
+    offer('strength', 'Strength · more per load');
+    offer('handling', 'Quick hands · faster stacking');
+    offer('boost', 'Speed · travel 12% faster');
     section('Staff and sorting');
     offer('employee', 'Hire a courier');
     if (state.employees) {
