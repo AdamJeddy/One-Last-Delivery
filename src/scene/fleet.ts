@@ -171,6 +171,7 @@ interface FleetVehicle {
   /** Standing couriers stay upright; wheeled vehicles pitch with the hill. */
   readonly tilts: boolean;
   /** Rear cargo doors (van and box truck only). */
+  readonly trolleyParcels?: readonly THREE.Group[];
   readonly doors?: HingedDoorRig;
   /** Interior parcel stacks (van and box truck only). */
   readonly interior?: InteriorCargo;
@@ -262,7 +263,7 @@ const SUSPENSION_PITCH = 0.0035;
 const CARGO_ANCHORS: readonly Point3[] = [
   [0, 1.6, 0.62], // 0 hands courier: resting on the held parcel
   [0, 2.42, -0.4], // 1 pack courier: above the backpack roll
-  [0, 1.6, -0.06], // 2 trolley: on the parcel stack
+  [0, 0, 0], // 2 trolley: parcels are mounted individually on the deck
   [0, 2.02, -0.92], // 3 cargo bike: on the rear crate parcel
   [0, 1.67, -0.84], // 4 scooter: above the cargo box
   [0, 2.46, -0.7], // 5 van: roof rack
@@ -868,7 +869,7 @@ function buildPackCourier(factory: PrimitiveFactory): FleetVehicle {
   return { group, wheels: [], wheelRadius: 1, tilts: false };
 }
 
-/** Gear 2: timber hand trolley loaded with stacked parcels. */
+/** Gear 2: timber hand trolley with a parcel stack that follows the load. */
 function buildTrolley(factory: PrimitiveFactory): FleetVehicle {
   const group = new THREE.Group();
   group.name = 'fleet-trolley';
@@ -902,16 +903,23 @@ function buildTrolley(factory: PrimitiveFactory): FleetVehicle {
     });
   }
 
-  addBox(group, factory, 0.82, 0.5, 0.88, PARCEL, 0, 0.5, 0.1);
-  addBox(group, factory, 0.84, 0.05, 0.9, TWINE, 0, 0.6, 0.1);
-  addBox(group, factory, 0.06, 0.52, 0.9, TWINE, 0, 0.5, 0.1);
-  addBox(group, factory, 0.62, 0.42, 0.68, 0xd9c49a, 0, 0.93, -0.02);
-  addBox(group, factory, 0.64, 0.05, 0.7, TWINE, 0, 1.02, -0.02);
-  addBox(group, factory, 0.46, 0.34, 0.52, PARCEL, 0, 1.3, -0.1);
-  addBox(group, factory, 0.48, 0.04, 0.54, TWINE, 0, 1.38, -0.1);
+  const trolleyParcels = Array.from({ length: 12 }, (_, index) => {
+    const carton = new THREE.Group();
+    const layer = Math.floor(index / 4);
+    const side = index % 2 ? 1 : -1;
+    const row = index % 4 < 2 ? 1 : -1;
+    carton.position.set(side * 0.19, 0.35 + layer * 0.225, 0.08 + row * 0.23);
+    const color = [PARCEL, 0xd9c49a, 0xb77a4b][index % 3];
+    addBox(carton, factory, 0.36, 0.22, 0.43, color, 0, 0, 0);
+    addBox(carton, factory, 0.047, 0.012, 0.432, TWINE, 0, 0.112, 0);
+    addBox(carton, factory, 0.087, 0.009, 0.112, 0xf2dfb3, 0.095, 0.114, 0.06);
+    carton.visible = false;
+    group.add(carton);
+    return carton;
+  });
   addBox(group, factory, 0.86, 0.03, 0.04, 0x6d4a2a, 0, 0.25, 0.63);
 
-  return { group, wheels, wheelRadius: 0.3, tilts: true };
+  return { group, wheels, wheelRadius: 0.3, tilts: true, trolleyParcels };
 }
 
 /** Gear 3: the milestone-2 cargo bike, reused as the parked bicycle. */
@@ -1882,6 +1890,7 @@ export function buildFleet(scene: THREE.Scene, factory: PrimitiveFactory): Fleet
   driver.add(courier.torso, courier.legLeft, courier.legRight);
   let previousRide: FleetParked | undefined;
   const cargoLoads = vehicles.map((vehicle, index) => {
+    if (vehicle.trolleyParcels) return null;
     const cargo = buildCargoLoad(factory, index);
     vehicle.group.add(cargo.group);
     return cargo;
@@ -2118,7 +2127,11 @@ export function buildFleet(scene: THREE.Scene, factory: PrimitiveFactory): Fleet
       sample.z = baseZ;
       sample.valid = true;
 
-      cargoLoads[index]!.group.visible = isParked && loaded;
+      const cargo = cargoLoads[index];
+      if (cargo) cargo.group.visible = isParked && loaded;
+      vehicle.trolleyParcels?.forEach((parcel, slot) => {
+        parcel.visible = isParked && slot < parcelCount;
+      });
     }
 
     previousRide = parked?.riding ? parked : undefined;
