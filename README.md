@@ -1,13 +1,20 @@
 # One Last Delivery
 
-A 3D browser incremental game about clearing a depot full of parcels in a hillside town.
+A 3D browser incremental game about clearing a depot full of parcels in a level waterfront town with distant hills.
 
-Run `npm ci` followed by `npm run dev` and open the URL printed by Vite. The first-person campaign starts on foot with 10,000 parcels. The first 300 serve six town stops. The next five districts take you from Garden Row to Air Cargo. Deliver the last parcel to Island Light yourself.
+Run `npm ci` followed by `npm run dev` and open the URL printed by Vite. The first-person campaign starts on foot with 10,000 parcels. The first 300 serve six town stops. The next seven districts take you from Garden Row to Air Cargo. Deliver the last parcel to Island Light yourself.
 
 - Walk with **WASD**, hold **Shift** to sprint and look with the mouse. Press **E** within 7.5 metres of the depot pile, including at spawn. Follow the arrow and minimap to the marked mat and press **E** again. On touch screens, hold the arrows or Run and drag the view.
 - Use **F** to add or deliver one parcel at a time, **E** to fill the remaining space and **R** to return a load at the depot. Face a nearby door and press **Space** to toss an eligible load.
 - Press **Q** at the pile or warehouse to buy equipment, improve sorting and hire couriers. With the cargo bike or a larger vehicle, use **W/S** to drive and **A/D** to steer.
 - Press **T** in the warehouse before pickup to sort the next load for a bonus. Press **P** to pause. Progress saves in this browser.
+
+### Fleet and warehouse
+
+- Press **B** at pickup to plan a two-stop run. Hold **Shift** to brake while driving. Press **V** to park, **X** beside the vehicle to transfer parcels, then **V** to get back in.
+- With a trolley or better and a level 2 sorter, arrive empty at the warehouse. Press **L** to operate the forklift, **E** to lift, **W** to reach the dock and **E** to load. Press **L** to cancel.
+- Open **Q** for training and crew upgrades. Hired couriers work for up to one hour away. The last parcel always belongs to you. After the final handoff, keep your fleet for another round or retire it for a permanent pay bonus.
+- Open **P** for graphics, enlarged prompts, audio and save slots. Export a backup before importing another campaign.
 
 ### Handling and rewards
 
