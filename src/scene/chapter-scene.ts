@@ -70,7 +70,7 @@ export type ChapterMapSnapshot = Pick<ChapterSnapshot,
 interface ParcelSceneView {
   walking: boolean;
   stock: number;
-  eye?: { readonly x: number; readonly z: number; readonly yaw: number; readonly pitch: number };
+  eye?: { readonly x: number; readonly z: number; readonly yaw: number; readonly heading: number; readonly pitch: number };
   carrying?: boolean;
   delivered?: number;
   fov?: number;
@@ -663,7 +663,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
       if (equipment) equipment(parcelView.gear ?? 0, parcelView.count ?? 0, parcelView.speed ?? 0, elapsedSeconds, parcelView.handling);
       if (livery) livery(parcelView.company ?? 'Quay Post', parcelView.theme ?? 0);
       if (fleet) fleet(elapsedSeconds, parcelView.gear ?? 0, parcelView.employees ?? 0, riding && eye
-        ? { ...eye, gear, count: parcelView.count ?? 0, riding: true }
+        ? { ...eye, yaw: eye.heading, gear, count: parcelView.count ?? 0, riding: true }
         : parcelView.parked, parcelView.workPath, parcelView.workProgress);
       if (warehouse) warehouse(elapsedSeconds, parcelView.level ?? 0, parcelView.stock, parcelView.forklift);
     }

@@ -1,6 +1,7 @@
 import { createChapterScene, type ChapterMapSnapshot } from './scene/chapter-scene';
 import { deliveryDoor } from './scene/chapter-markers';
 import { CHAPTER_ANCHORS } from './shared/first-lift';
+import { drive, orbit } from './simulation/driving';
 import { roads } from './scene/avenues';
 import { createCourierShift } from './simulation/courier-shift';
 import { courierRoute, streetAim } from './shared/neighbourhood';
@@ -17,7 +18,8 @@ import './courier.css';
 const SAVE_KEY = 'one-last-delivery-courier-v1';
 const mount = document.querySelector<HTMLElement>('#app');
 if (!mount) throw new Error('Game container is missing.');
-const game = createCourierShift(deliveryDoor, readChapterSave(SAVE_KEY));
+const initial = readChapterSave(SAVE_KEY);
+const game = createCourierShift(deliveryDoor, initial);
 const offlineCount = game.offline(Date.now());
 const writeSave = createChapterSaveWriter(SAVE_KEY);
 mount.dataset.chapter = 'courier';
@@ -92,7 +94,7 @@ const round = mount.querySelector<HTMLButtonElement>('#round')!;
 function changeRide(action: 'park' | 'transfer' | 'plan') {
   if (flight) return;
   const before = game.snapshot();
-  stopMotion();
+  if (action === 'park') stopMotion();
   receiptUntil = 0;
   if (action === 'park') {
     game.park(yaw);
@@ -109,7 +111,7 @@ round.onclick = () => changeRide('plan');
 const putDown = mount.querySelector<HTMLButtonElement>('#put-down')!;
 function setDown() {
   if (!game.snapshot().carrying || flight) return;
-  game.drop(yaw);
+  game.drop(cameraYaw());
   receiptUntil = 0;
   save();
   render(0);
@@ -178,11 +180,23 @@ for (const keep of [true,false]) {
   };
 }
 const atStart = game.snapshot();
+const initialHeading = (initial as {heading?:unknown} | undefined)?.heading;
+let yaw = typeof initialHeading === 'number' && Number.isFinite(initialHeading)
+  ? initialHeading % (2*Math.PI) : Math.atan2(atStart.target.x - atStart.x, atStart.z - atStart.target.z);
 if (offlineCount) {
   intro.querySelector('h2')!.textContent = 'Crew delivered ' + offlineCount + ' while away';
-  writeSave({...game.serialize(), savedAt: Date.now()});
+  writeSave({...game.serialize(), heading: yaw, savedAt: Date.now()});
 }
-let yaw = Math.atan2(atStart.target.x - atStart.x, atStart.z - atStart.target.z);
+let riding = atStart.activeGear >= 3;
+let inBay = false;
+let steering = 0;
+let view = {offset: 0, pitch: -.1};
+let lastLook = 0;
+function resetView() {
+  view = {offset: 0, pitch: -.1};
+  lastLook = 0;
+}
+function cameraYaw() { return yaw + (riding ? view.offset : 0); }
 let pitch = -.1;
 let started = false;
 let velocity = 0;
@@ -190,7 +204,8 @@ let east = 0;
 let south = 0;
 function stopMotion() {
   keys.clear();
-  velocity = east = south = 0;
+  velocity = steering = east = south = 0;
+  drag = null;
 }
 let flight: { x: number; z: number; elapsed: number; duration: number } | undefined;
 let guideId = '';
@@ -201,7 +216,7 @@ function text(node: HTMLElement, value: string): void {
   if (node.textContent !== value) node.textContent = value;
 }
 
-function save() { if (!restarting) writeSave({...game.serialize(), savedAt:Date.now()}); }
+function save() { if (!restarting) writeSave({...game.serialize(), heading: yaw, savedAt:Date.now()}); }
 let nextSingle = 0;
 let receipt = '';
 let receiptUntil = 0;
@@ -221,13 +236,13 @@ function takeAction(one = false, throwing = false) {
   let missed = false;
   if (throwing) {
     const angle = Math.atan2(before.target.x - before.x, before.z - before.target.z);
-    if (Math.cos(yaw - angle) < .94) {
+    if (Math.cos(cameraYaw() - angle) < .94) {
       if (before.carrying !== 1) {
         receipt = 'Face the striped mat to throw one from the stack';
         receiptUntil = performance.now() + 1100;
         return;
       }
-      game.drop(yaw, 4.5 + Math.sin(pitch) * 1.5);
+      game.drop(cameraYaw(), 4.5 + Math.sin(riding ? view.pitch : pitch) * 1.5);
       missed = true;
       receipt = 'Missed · Collect your parcel and try again';
       receiptUntil = performance.now() + 1400;
@@ -264,10 +279,17 @@ function returnLoad() {
   save();
   render(0);
 }
-function takeUpgrade() { keys.clear(); shop.show(); }
+function takeUpgrade() { stopMotion(); shop.show(); }
 function look(x: number, y: number) {
-  yaw += x * .003 * settings.sensitivity;
-  pitch = Math.min(1.22, Math.max(-1.22, pitch - y * .003 * settings.sensitivity));
+  if (inBay || (!x && !y)) return;
+  const delta = .003 * settings.sensitivity;
+  if (riding) {
+    view = orbit(view.offset,view.pitch,x*delta,-y*delta);
+    lastLook = performance.now();
+  } else {
+    yaw += x * delta;
+    pitch = Math.min(1.22, Math.max(-1.22, pitch - y * delta));
+  }
 }
 
 function lockView() {
@@ -289,6 +311,7 @@ document.addEventListener('keydown', (event) => {
     event.preventDefault();
     keys.add(event.code);
   }
+  if (riding && event.code === 'KeyC') resetView();
   if (!event.repeat && event.code === 'KeyL' && !lift.hidden) lift.click();
   if (game.snapshot().forklift) {
     if (!event.repeat && event.code === 'KeyE') takeAction();
@@ -318,7 +341,7 @@ document.addEventListener('keydown', (event) => {
 document.addEventListener('keyup', (event) => keys.delete(event.code));
 window.addEventListener('blur', stopMotion);
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement !== canvas) keys.clear();
+  if (document.pointerLockElement !== canvas) stopMotion();
 });
 
 let drag: { id: number; x: number; y: number; moved: boolean } | null = null;
@@ -328,7 +351,7 @@ canvas.addEventListener('pointerdown', (event) => {
   canvas.setPointerCapture(event.pointerId);
 });
 document.addEventListener('pointermove', (event) => {
-  if (settings.paused || shop.open) return;
+  if (!started || settings.paused || shop.open || !ending.hidden) return;
   if (document.pointerLockElement === canvas) look(event.movementX, event.movementY);
   else if (drag?.id === event.pointerId) {
     const x = event.clientX - drag.x;
@@ -372,20 +395,32 @@ let returnStreet = streets.find(s => Math.hypot(s.door.x - atStart.x, s.door.z -
 function render(delta: number): void {
   const state = game.snapshot();
   const parked = state.parked;
+  const mounted = state.activeGear >= 3 && !state.forklift;
+  if (riding !== mounted || inBay !== !!state.forklift) {
+    stopMotion();
+    resetView();
+    riding = mounted;
+    inBay = !!state.forklift;
+    lastRadar = -Infinity;
+  }
+  const facing = cameraYaw();
   park.hidden = !started || state.gearIndex < 2 || !!state.loose || (!!parked && !state.beside) || state.complete;
   text(park, (parked ? 'Mount' : 'Park') + (touch.matches ? '' : ' [V]'));
   transfer.hidden = !started || !state.beside || !!state.loose || (!state.carrying && !parked?.count);
   text(transfer, (state.carrying ? 'Stow' : 'Unload') + (touch.matches ? '' : ' [X]'));
   round.hidden = !started || !state.atShop || state.capacity < 2 || state.atWarehouse;
   text(round, touch.matches ? 'Two stops' : 'Two stops [B]');
-  runButton.hidden = state.activeGear >= 2;
+  runButton.hidden = state.activeGear === 2 || inBay;
+  text(runButton, riding ? 'Brake' : 'Run');
+  if (runButton.getAttribute('aria-label') !== (riding ? 'Brake' : 'Sprint'))
+    runButton.setAttribute('aria-label', riding ? 'Brake' : 'Sprint');
   const distance = Math.hypot(state.target.x - state.x, state.target.z - state.z);
   if (state.atShop || state.loose || parked) returnStreet = undefined;
   const path = state.carrying ? streets.find(s => s.stop.id === state.stop.id)?.out : returnStreet?.back;
   const aim = path && distance > 6 ? streetAim(path, state) : state.target;
   const direction = Math.atan2(aim.x - state.x, state.z - aim.z);
   bearing.hidden = state.complete || state.nearby;
-  bearing.style.transform = `rotate(${direction - yaw}rad)`;
+  bearing.style.transform = `rotate(${direction - facing}rad)`;
   text(score, `${(PARCEL_TOTAL - state.delivered).toLocaleString('en-US')} left · ${state.cash} cr`);
   const eligible = !['Oversized','Heavy','Fragile','Last parcel'].includes(state.kind);
   toss.hidden = !started || !state.carrying || distance > 6 || state.nearby || !eligible;
@@ -400,7 +435,7 @@ function render(delta: number): void {
     map.clearRect(0,0,260,260);
     map.save();
     map.translate(130,130);
-    map.rotate(-yaw);
+    map.rotate(-facing);
     const zoom = state.activeGear >= 3 ? 1.65 : 2.65;
     map.lineCap = map.lineJoin = 'round';
     map.strokeStyle = '#79929388';
@@ -437,10 +472,14 @@ function render(delta: number): void {
     map.restore();
     map.fillStyle = 'white';
     map.beginPath();
+    map.translate(130,130);
+    map.rotate(yaw - facing);
+    map.translate(-130,-130);
     map.moveTo(130,115);
     map.lineTo(120,140);
     map.lineTo(140,140);
     map.fill();
+    map.resetTransform();
   }
   text(destination, state.complete ? 'Every parcel delivered' :
     `${state.carrying ? state.stop.name : state.loose ? 'Your load' : parked ? state.gear.name : 'Depot parcel pile'} · ${Math.max(0, Math.round(distance))} m`);
@@ -562,7 +601,7 @@ function render(delta: number): void {
     workPath: streets.find(s => s.stop.id === state.workStop.id)?.out, workProgress: state.staffProgress,
     employees: state.employees, level: state.level,
     fov: settings.fov, delivered: state.delivered, walking: state.activeGear === 0, stock: state.stock / PARCEL_TOTAL,
-    carrying: state.carrying > 0, eye: { x: state.x, z: state.z, yaw, pitch },
+    carrying: state.carrying > 0, eye: { x: state.x, z: state.z, yaw: facing, heading: yaw, pitch: riding ? view.pitch : pitch },
   });
 }
 
@@ -583,7 +622,8 @@ function controller(seconds: number) {
   if (pressed & 1) takeAction();
   if ((pressed & 2) && !park.hidden) changeRide('park');
   if ((pressed & 4) && !transfer.hidden) changeRide('transfer');
-  if (pressed & 8) setDown();
+  if ((pressed & 8) && !putDown.hidden) setDown();
+  if (pressed & (1 << 11)) resetView();
   const axis = (i:number) => {
     const n = pad.axes[i] ?? 0;
     return Math.sign(n) * Math.max(0, Math.abs(n) - .15) / .85;
@@ -612,21 +652,33 @@ function frame(now: number): void {
         } else keys.delete('KeyF');
       }
       const s = delta / 1000;
-      yaw += (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * s * 1.8;
-      pitch = Math.min(1.22, Math.max(-1.22, pitch + (Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'))) * s));
+      const horizontal = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'));
+      const vertical = Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'));
+      if (!riding && !inBay) {
+        yaw += horizontal * s * 1.8;
+        pitch = Math.min(1.22, Math.max(-1.22, pitch + vertical * s));
+      }
       const pad = controller(s);
-      const forward = (Number(keys.has('KeyW') || keys.has('Run')) - Number(keys.has('KeyS'))) || pad?.forward || 0;
-      const right = (Number(keys.has('KeyD')) - Number(keys.has('KeyA'))) || pad?.right || 0;
+      const forward = (Number(keys.has('KeyW') || (!riding && keys.has('Run'))) - Number(keys.has('KeyS')))
+        || ((riding || inBay) && vertical) || pad?.forward || 0;
+      const right = (Number(keys.has('KeyD')) - Number(keys.has('KeyA'))) || (riding && horizontal) || pad?.right || 0;
       if (game.snapshot().forklift) {
         game.move(0,-forward,s);
       } else if (game.snapshot().activeGear >= 3) {
         east = south = 0;
         const ride = game.snapshot().activeGear;
-        const brake = pad?.modifier || keys.has('ShiftLeft') || keys.has('ShiftRight');
-        const acceleration = brake ? 7 : forward * velocity < 0 ? 5 : forward ? [0,0,0,2.8,3.2,1.65,1.2][ride] : 4;
-        velocity += Math.max(-s * acceleration, Math.min(s * acceleration, (brake ? 0 : forward) - velocity));
-        yaw += right * s * (ride >= 5 ? 1.85 : 2.55) * (velocity < 0 ? -1 : 1);
+        const brake = pad?.modifier || keys.has('Run') || keys.has('ShiftLeft') || keys.has('ShiftRight');
+        const motion = drive(velocity, steering, ride, forward, right, brake, s);
+        velocity = motion.velocity;
+        steering = motion.steering;
+        yaw += motion.rotation;
         game.move(Math.sin(yaw) * velocity, -Math.cos(yaw) * velocity, s);
+        if (s && game.snapshot().speed < .001) velocity = 0;
+        if (velocity && now - lastLook > 950) {
+          const blend = Math.exp(-4*s);
+          view.offset *= blend;
+          view.pitch = -.1 + (view.pitch + .1)*blend;
+        }
       } else {
         velocity = 0;
         const norm = Math.max(1, Math.hypot(forward, right));
@@ -644,7 +696,7 @@ function frame(now: number): void {
 }
 document.addEventListener('visibilitychange', () => {
   previous = null;
-  keys.clear();
+  stopMotion();
   if (document.hidden) save();
 });
 window.addEventListener('pagehide', save);
