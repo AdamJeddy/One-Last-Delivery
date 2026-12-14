@@ -24,15 +24,13 @@ describe('first-person courier', () => {
   it('allows pickup at spawn and requires walking to the door', () => {
     const game = createCourierShift(fishDoor, undefined);
     expect(game.snapshot().nearby).toBe(true);
-    game.move(0, -1, .1);
-    game.move(0, -1, .1);
     game.interact();
     expect(game.snapshot()).toMatchObject({ carrying: 1, stock: 9999, delivered: 0 });
     game.interact();
     expect(game.snapshot().delivered).toBe(0);
 
-    for (let step = 0; step < 87; step += 1) game.move(-1, 0, .1);
-    for (let step = 0; step < 5; step += 1) game.move(0, -1, .1);
+    for (let step = 0; step < 100; step += 1) game.move(-1, 0, .1);
+    for (let step = 0; step < 12; step += 1) game.move(0, -1, .1);
     game.interact();
     expect(game.snapshot()).toMatchObject({ carrying: 0, stock: 9999, delivered: 1 });
     game.interact();

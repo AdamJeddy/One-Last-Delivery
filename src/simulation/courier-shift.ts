@@ -8,7 +8,7 @@ type Stop = typeof PARCEL_STOPS[number]['id'];
 type SavedShift = { sorted?: boolean; sortedLoads?: number; version?: number; cash?: number; trips?: number; employees?: number; level?: number; boost?: number; timer?: number; elapsed?: number; auto?: number; assignment?: number; delivered?: number; gear?: number; carrying?: number; x?: number; z?: number };
 
 const PILE = { x: 5.3, z: 6.75 };
-const START = { x: 5.3, z: 9.45 };
+const START = { x: 10, z: 10.4 };
 const PICKUP_RADIUS = 7.5;
 const DELIVERY_RADIUS = 2.1;
 
