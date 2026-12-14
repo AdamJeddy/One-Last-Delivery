@@ -56,3 +56,11 @@ it('offers separate keep-fleet and prestige choices only after completion', () =
   expect(rest.snapshot()).toMatchObject({gearIndex:0, prestige:1, stock:10000, laps:1});
   expect(game.nextCampaign(true)).toMatchObject({gear:5, cash:500, prestige:0});
 });
+
+it('finishes pre-expansion freight before joining the new rounds', () => {
+  const save = { ...van, rep:Array(12).fill(5), delivered:6497, carrying:10, x:55,z:-27 };
+  const game = createCourierShift(deliveryDoor, save);
+  expect(game.snapshot()).toMatchObject({ carrying:10, stop:{id:'airport'}, reputation:5 });
+  game.interact();
+  expect(game.snapshot()).toMatchObject({ delivered:6507, stop:{id:'arcade'}, reputation:0 });
+});

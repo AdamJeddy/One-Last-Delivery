@@ -797,8 +797,8 @@ export function buildChapterTown(options: ChapterTownOptions): ChapterTownLayer 
   plantTrees(options, group);
   buildHomes(options, group);
   buildGardens(options.scene, options.factory);
-  for (const plaza of PLAZAS) buildPlaza(options, plaza, group);
   if (!isCourierTown()) {
+    for (const plaza of PLAZAS) buildPlaza(options, plaza, group);
     buildStairsLayer(options, group);
     for (const plaza of PLAZAS) buildBalustrade(options, plaza, group);
   }

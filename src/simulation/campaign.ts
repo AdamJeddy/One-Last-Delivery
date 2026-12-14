@@ -6,6 +6,8 @@ export const DISTRICTS = [
   { id: 'downtown', name: 'City Apartments', x: -21, z: -36, through: 1500 },
   { id: 'industrial', name: 'Freight Works', x: 36, z: -12, through: 3000 },
   { id: 'highlands', name: 'Hilltop Villas', x: 4, z: -44, through: 5000 },
+  { id: 'orchard', name: 'Orchard Farm', x: -39, z: -42, through: 6500 },
+  { id: 'arcade', name: 'Arcade Shops', x: 45, z: -39, through: 8000 },
   { id: 'airport', name: 'Air Cargo', x: 55, z: -28, through: TOTAL - 1 },
   { id: 'island', name: 'Island Light', x: 0, z: 40, through: TOTAL },
 ] as const;
@@ -23,7 +25,7 @@ export const EQUIPMENT = [
 export const sorting = ['Manual shelves', 'Conveyor', 'Automatic sorter', 'Distribution centre'];
 export const parcels = ['Standard', 'Express', 'Fragile', 'Golden', 'Heavy', 'Mystery', 'Oversized'] as const;
 export function roundAt(total: number) {
-  return ROUNDS.find(stop => total < stop.through) ?? DISTRICTS[5];
+  return ROUNDS.find(stop => total < stop.through) ?? DISTRICTS[DISTRICTS.length - 1];
 }
 export function kindAt(delivered: number, trips: number) {
   if (delivered >= TOTAL - 1) return 'Last parcel';

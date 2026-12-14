@@ -26,6 +26,10 @@ export function courierRoute(id: string, door: { x: number; z: number }) {
   const points = [[5.3, 6.75]];
   if (id === 'island') {
     points.push([0, 9], [0, 34], [4, 35], [4, 40]);
+  } else if (id === 'orchard') {
+    points.push([-30,7],[-31,1],[-31,-29],[-32,-36],[-39,-40]);
+  } else if (id === 'arcade') {
+    points.push([32,7],[32,-24],[39,-31],[45,-37]);
   } else if (id === 'suburb' || id === 'downtown') {
     points.push([-30, 7], [-31, 1], [-31, id === 'suburb' ? -18 : -29]);
   } else if (id === 'industrial' || id === 'airport') {

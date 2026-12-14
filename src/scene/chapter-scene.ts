@@ -21,6 +21,7 @@
 
 import * as THREE from 'three';
 import { brandFleet } from './livery';
+import { buildOutskirts } from './outskirts';
 import { buildAvenues } from './avenues';
 import { buildStreets } from './streets';
 import { buildDaylight } from './daylight';
@@ -385,6 +386,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
   if (firstPerson) {
     buildExpansion(scene, factory);
     buildAvenues(scene, bag);
+    buildOutskirts(scene, factory, bag);
     buildStreets(scene, factory);
     batchScenery(scene, [depotBuilding, ...scene.children.slice(townStart)], bag);
   }
@@ -401,7 +403,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
   const receipts = firstPerson ? parcelStops?.map(({ id }) => {
     const door = deliveryDoor(id);
     const parcel = factory.box(.56, .42, .46, 0xb47a45);
-    parcel.position.set(door.x, groundAt(door.x, door.z) + (id === 'fish-market' ? .67 : .36), door.z);
+    parcel.position.set(door.x, groundAt(door.x, door.z) + .36, door.z);
     parcel.add(factory.box(.12, .43, .47, 0xeac389));
     scene.add(parcel);
     return parcel;

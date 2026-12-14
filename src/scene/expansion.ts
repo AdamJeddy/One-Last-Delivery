@@ -65,7 +65,7 @@ export const EXPANSION_ISLAND = { x: 0, z: 40, radius: 9, surfaceY: 0.2 } as con
 export const EXPANSION_BRIDGE = {
   x: 0,
   startZ: 11,
-  endZ: 40,
+  endZ: 32.2,
   width: 7,
   deckY: 0.2,
 } as const;
@@ -734,7 +734,7 @@ function buildBridge(ctx: ExpansionContext): void {
       footing.position.set(EXPANSION_BRIDGE.x + side * 1.75, -1.65, z);
       group.add(footing);
     }
-    const beam = new THREE.Mesh(factory.boxGeometry(4.4, 0.28, 0.42), beamMaterial);
+    const beam = new THREE.Mesh(factory.boxGeometry(6.7, 0.28, 0.42), beamMaterial);
     beam.position.set(EXPANSION_BRIDGE.x, -0.2, z);
     group.add(beam);
   }

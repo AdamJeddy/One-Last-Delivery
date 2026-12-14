@@ -618,7 +618,7 @@ function createStoreMarker(
   apron.position.set(doorX, doorGround - groundY + 0.06, doorZ);
   apron.castShadow = false;
   apron.receiveShadow = true;
-  if (layout.id === 'fish-market') apron.position.y += .3;
+
   root.add(apron);
   if (layout.id === 'lighthouse') {
     const locker = factory.box(1.12, 1.25, .65, 0x23515a);
