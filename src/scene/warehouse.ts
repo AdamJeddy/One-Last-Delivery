@@ -28,8 +28,9 @@
  *   1  main slat conveyor, feed conveyor from the table, inspection arch,
  *      control cabinet, outfeed bin and belt packages.
  *   2  automatic scanner gantry, three pushers, gravity chutes and colour-coded
- *      destination bins, an upper-floor feed chute into the line and a
- *      destination board on the back wall.
+ *      destination bins, an upper-floor feed chute into the line, a destination
+ *      board on the back wall and an automated forklift loading pallets into
+ *      the open east dispatch hood.
  *   3  distribution hub: dispatch booth, ceiling transfer crane, rooftop plant,
  *      hub sign crown with chaser beacons, flags and a delivery van outside.
  *
@@ -103,6 +104,15 @@ const PENDANT_COUNT = [1, 2, 3, 3] as const;
 const SORTER_X = 23.3;
 const DIVERT_X = [24.6, 25.8, 27.0] as const;
 const UPPER_FEED = { x: 22.0, backZ: -15.3, frontZ: -12.35 } as const;
+
+/** Automated pallet forklift shuttling between the staging bay and the hood. */
+const FORKLIFT = {
+  parkX: 24.0,
+  dockX: 27.2,
+  z: -8.4,
+  lift: 0.5,
+  cycle: 12,
+} as const;
 
 const COLOR = {
   concrete: 0xa8a193,
@@ -392,6 +402,11 @@ interface Crane {
   readonly travel: number;
 }
 
+interface ForkliftDemo {
+  readonly body: THREE.Group;
+  readonly forks: THREE.Group;
+}
+
 interface WarehouseMotion {
   readonly beltSlats: THREE.Object3D[];
   readonly beltRiders: BeltRider[];
@@ -403,6 +418,7 @@ interface WarehouseMotion {
   readonly spinners: Spinner[];
   readonly flags: Flag[];
   readonly chaser: THREE.Object3D[];
+  forklift: ForkliftDemo | null;
   crane: Crane | null;
 }
 
@@ -414,6 +430,7 @@ interface WarehouseDynamic {
   readonly pendants: Pendant[];
   readonly levelPips: THREE.Object3D[];
   readonly stockPips: THREE.Object3D[];
+  readonly loading: THREE.Group;
   readonly motion: WarehouseMotion;
 }
 
@@ -1480,6 +1497,152 @@ function buildHub(ctx: WarehouseContext, motion: WarehouseMotion): THREE.Group {
 }
 
 // ---------------------------------------------------------------------------
+// Level 2 — automated pallet dispatch
+// ---------------------------------------------------------------------------
+
+/** Slatted pallet with a strapped parcel load, shared by the dispatch props. */
+function createPalletLoad(ctx: WarehouseContext, tone: number): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'warehouse:pallet-load';
+  addBox(ctx, group, 0.85, 0.05, 0.7, COLOR.wood, 0, 0.12, 0, 0, 0, NO_SHADOW);
+  for (const dx of [-0.31, 0, 0.31]) {
+    addBox(ctx, group, 0.13, 0.08, 0.7, COLOR.woodDark, dx, 0.045, 0, 0, 0, NO_SHADOW);
+  }
+  addBox(ctx, group, 0.58, 0.3, 0.5, COLOR.parcel[tone % COLOR.parcel.length], 0.02, 0.3, 0, 0, 0.06, NO_SHADOW);
+  addBox(ctx, group, 0.44, 0.22, 0.38, COLOR.parcel[(tone + 2) % COLOR.parcel.length], -0.03, 0.555, 0.01, 0, -0.12, NO_SHADOW);
+  addBox(ctx, group, 0.5, 0.03, 0.05, COLOR.tape, 0.02, 0.47, 0.26, 0, 0, NO_SHADOW_AT_ALL);
+  return group;
+}
+
+function buildForklift(ctx: WarehouseContext, motion: WarehouseMotion): ForkliftDemo {
+  const body = new THREE.Group();
+  body.name = 'warehouse:forklift';
+  addBox(ctx, body, 0.94, 0.36, 0.8, COLOR.orange, 0, 0.56, 0, 0, 0, NO_SHADOW);
+  addBox(ctx, body, 0.3, 0.48, 0.76, COLOR.steelDark, -0.36, 0.58, 0, 0, 0, NO_SHADOW);
+  addBox(ctx, body, 0.36, 0.3, 0.4, COLOR.steelDark, -0.1, 0.88, 0, 0, 0, NO_SHADOW);
+  for (const [dx, dz] of [[-0.27, -0.3], [-0.27, 0.3], [0.3, -0.3], [0.3, 0.3]] as const) {
+    addBox(ctx, body, 0.055, 0.82, 0.055, COLOR.steelDark, dx, 1.24, dz, 0, 0, NO_SHADOW);
+  }
+  addBox(ctx, body, 0.8, 0.06, 0.68, COLOR.steelDark, 0.02, 1.66, 0, 0, 0, NO_SHADOW);
+  for (const dz of [-0.25, 0.25]) {
+    addBox(ctx, body, 0.08, 1.32, 0.08, COLOR.steel, 0.44, 1.1, dz, 0, 0, NO_SHADOW);
+  }
+  addBox(ctx, body, 0.1, 0.1, 0.58, COLOR.steelDark, 0.44, 1.72, 0, 0, 0, NO_SHADOW);
+  for (const dz of [-0.27, 0.27]) {
+    addBox(ctx, body, 0.05, 0.1, 0.12, COLOR.lamp, 0.49, 1.36, dz, 0, 0, {
+      roughness: 0.3,
+      emissive: 0xffe6b0,
+      emissiveIntensity: 1.7,
+      ...NO_SHADOW_AT_ALL,
+    });
+  }
+  for (const [dx, dz] of [[-0.3, -0.37], [-0.3, 0.37], [0.32, -0.37], [0.32, 0.37]] as const) {
+    const wheel = ctx.factory.cylinder(0.19, 0.19, 0.12, 10, 0x23282c, { roughness: 0.95, ...NO_SHADOW });
+    wheel.rotation.x = Math.PI / 2;
+    wheel.position.set(dx, 0.19, dz);
+    body.add(wheel);
+  }
+  const beacon = ctx.factory.cylinder(0.09, 0.11, 0.2, 8, COLOR.warm, {
+    roughness: 0.35,
+    emissive: COLOR.warm,
+    emissiveIntensity: 1.9,
+  });
+  beacon.position.set(-0.06, 1.79, 0);
+  body.add(beacon);
+  motion.blinkers.push({ object: beacon, phase: 0.5, rate: 7.4 });
+
+  // Fork carriage riding the mast; two stacked pallet loads ride the tines.
+  const forks = new THREE.Group();
+  addBox(ctx, forks, 0.06, 0.42, 0.56, COLOR.steelDark, 0, 0.24, 0, 0, 0, NO_SHADOW);
+  for (const dz of [-0.2, 0.2]) {
+    addBox(ctx, forks, 0.85, 0.045, 0.1, COLOR.steel, 0.45, 0.02, dz, 0, 0, NO_SHADOW);
+  }
+  forks.position.set(0.44, 0, 0);
+  body.add(forks);
+  const cargo = new THREE.Group();
+  for (let index = 0; index < 2; index += 1) {
+    const load = createPalletLoad(ctx, index + 1);
+    load.position.set(0.55, 0.045 + index * 0.7, 0);
+    load.rotation.y = index === 0 ? 0.04 : -0.03;
+    cargo.add(load);
+  }
+  cargo.position.set(0.05, 0, 0);
+  forks.add(cargo);
+
+  return { body, forks };
+}
+
+function buildLoadingBay(ctx: WarehouseContext, motion: WarehouseMotion): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'warehouse:loading-bay';
+  ctx.root.add(group);
+
+  const laneZ = FORKLIFT.z;
+  const laneGround = terrainHeight(26.0, laneZ);
+
+  // Staging bay: painted pad with two pallets ready beside the parked truck.
+  addGroundSlab(ctx, group, 23.85, -7.55, 1.3, 0.9, COLOR.concreteDark, 0.05, 0.06);
+  for (let index = 0; index < 2; index += 1) {
+    const staged = createPalletLoad(ctx, index === 0 ? 0 : 3);
+    staged.position.set(23.85, terrainHeight(23.85, -7.55) + 0.05 + index * 0.67, -7.55);
+    staged.rotation.y = 0.1 - index * 0.16;
+    group.add(staged);
+  }
+
+  // Painted guide lane and chevrons leading into the dispatch hood.
+  addGroundSlab(ctx, group, 26.4, laneZ - 0.63, 3.6, 0.1, COLOR.warm, 0.06, 0.05);
+  addGroundSlab(ctx, group, 26.4, laneZ + 0.63, 3.6, 0.1, COLOR.warm, 0.06, 0.05);
+  for (let index = 0; index < 3; index += 1) {
+    const x = 25.8 + index * 0.5;
+    addBox(ctx, group, 0.4, 0.025, 0.09, COLOR.warm, x, laneGround + 0.09, laneZ, 0, 0.6, NO_SHADOW_AT_ALL);
+    addBox(ctx, group, 0.4, 0.025, 0.09, COLOR.warm, x, laneGround + 0.09, laneZ, 0, -0.6, NO_SHADOW_AT_ALL);
+  }
+
+  // Dispatch hood: hazard-striped posts under a weather canopy.
+  const hoodGround = terrainHeight(28.4, laneZ);
+  for (const dz of [-0.66, 0.66]) {
+    const z = laneZ + dz;
+    addBox(ctx, group, 0.13, 2.3, 0.13, COLOR.steelDark, 28.78, hoodGround + 1.15, z, 0, 0, NO_SHADOW);
+    addBox(ctx, group, 0.15, 0.2, 0.15, COLOR.warm, 28.78, hoodGround + 0.55, z, 0, 0, NO_SHADOW_AT_ALL);
+    addBox(ctx, group, 0.15, 0.16, 0.15, COLOR.orange, 28.78, hoodGround + 0.86, z, 0, 0, NO_SHADOW_AT_ALL);
+  }
+  addBox(ctx, group, 1.14, 0.12, 1.7, COLOR.roof, 28.35, hoodGround + 2.3, laneZ, 0, 0, NO_SHADOW);
+  addBox(ctx, group, 0.08, 2.3, 1.58, COLOR.wall[2], 28.86, hoodGround + 1.15, laneZ, 0, 0, NO_SHADOW);
+  addBox(ctx, group, 0.74, 0.06, 0.14, COLOR.lamp, 28.2, hoodGround + 2.2, laneZ, 0, 0, {
+    roughness: 0.3,
+    emissive: 0xffc46b,
+    emissiveIntensity: 1.5,
+    ...NO_SHADOW_AT_ALL,
+  });
+  const hoodBeacon = ctx.factory.cylinder(0.1, 0.12, 0.22, 8, COLOR.warm, {
+    roughness: 0.35,
+    emissive: COLOR.warm,
+    emissiveIntensity: 2,
+  });
+  hoodBeacon.position.set(28.22, hoodGround + 2.47, laneZ);
+  group.add(hoodBeacon);
+  motion.blinkers.push({ object: hoodBeacon, phase: 1.3, rate: 4.4 });
+
+  // Hanging dispatch sign over the loading lane.
+  const ceiling = ctx.roofAt(laneZ) - ctx.metrics.roofHalfThickness - 0.02;
+  const signY = ceiling - 1.0;
+  for (const dz of [-0.62, 0.62]) {
+    addBox(ctx, group, 0.05, 0.64, 0.05, COLOR.steelDark, 26.7, ceiling - 0.32, laneZ + dz, 0, 0, NO_SHADOW_AT_ALL);
+  }
+  addBox(ctx, group, 2.2, 0.72, 0.1, COLOR.sign, 26.7, signY, laneZ, 0, 0, NO_SHADOW);
+  addBox(ctx, group, 2.2, 0.08, 0.12, COLOR.accent, 26.7, signY - 0.36, laneZ, 0, 0, NO_SHADOW_AT_ALL);
+  for (let index = 0; index < 3; index += 1) {
+    addBox(ctx, group, 0.28, 0.3, 0.05, [COLOR.blue, COLOR.green, COLOR.orange][index], 26.12 + index * 0.58, signY + 0.06, laneZ + 0.07, 0, 0, NO_SHADOW_AT_ALL);
+  }
+
+  const forklift = buildForklift(ctx, motion);
+  group.add(forklift.body);
+  motion.forklift = forklift;
+
+  return group;
+}
+
+// ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
 
@@ -1515,6 +1678,7 @@ export function buildWarehouse(scene: THREE.Scene, factory: PrimitiveFactory): W
     spinners: [],
     flags: [],
     chaser: [],
+    forklift: null,
     crane: null,
   };
 
@@ -1524,6 +1688,7 @@ export function buildWarehouse(scene: THREE.Scene, factory: PrimitiveFactory): W
   const conveyor = buildConveyor(ctx, motion);
   const sorter = buildSorter(ctx, motion);
   const hub = buildHub(ctx, motion);
+  const loading = buildLoadingBay(ctx, motion);
 
   // Deterministic stock order so a given frame is always identical.
   for (let index = ctx.stock.length - 1; index > 0; index -= 1) {
@@ -1538,6 +1703,7 @@ export function buildWarehouse(scene: THREE.Scene, factory: PrimitiveFactory): W
     sorter,
     hub,
     bulk,
+    loading,
     pendants: shell.pendants,
     levelPips: shell.levelPips,
     stockPips: shell.stockPips,
@@ -1552,6 +1718,7 @@ export function buildWarehouse(scene: THREE.Scene, factory: PrimitiveFactory): W
     appliedLevel = tier;
     dynamic.conveyor.visible = tier >= 1;
     dynamic.sorter.visible = tier >= 2;
+    dynamic.loading.visible = tier >= 2;
     dynamic.hub.visible = tier >= 3;
     dynamic.bulk.visible = tier === 0;
     for (let index = 0; index < dynamic.pendants.length; index += 1) {
@@ -1630,6 +1797,22 @@ export function buildWarehouse(scene: THREE.Scene, factory: PrimitiveFactory): W
 
     // Automatic sorter motion.
     if (tier >= 2) {
+      // Automated pallet handling: the forklift shuttles two stacked pallets
+      // between the staging bay and the dispatch hood, dipping its forks at
+      // each end so the shuttle reads as loading work.
+      const forklift = motionState.forklift;
+      if (forklift !== null) {
+        const phase = ((seconds / FORKLIFT.cycle) % 1 + 1) % 1;
+        const swing = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
+        const x = FORKLIFT.parkX + (FORKLIFT.dockX - FORKLIFT.parkX) * swing;
+        forklift.body.position.set(x, terrainHeight(x, FORKLIFT.z), FORKLIFT.z);
+        forklift.body.rotation.z = Math.atan2(
+          terrainHeight(x + 0.5, FORKLIFT.z) - terrainHeight(x - 0.5, FORKLIFT.z),
+          1,
+        );
+        const edge = 1 - Math.abs(swing * 2 - 1);
+        forklift.forks.position.y = FORKLIFT.lift * clamp01((edge - 0.15) / 0.5);
+      }
       for (const pusher of motionState.pushers) {
         const push = Math.max(0, Math.sin(seconds * 1.75 + pusher.phase));
         pusher.head.position.z = pusher.retractedZ + push * 0.58;

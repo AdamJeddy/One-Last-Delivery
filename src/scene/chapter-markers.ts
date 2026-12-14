@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import type { ChapterSnapshot } from '../shared/first-lift';
 import type { PrimitiveFactory } from './primitives';
-import { buildFishMarket, buildLighthouse } from './markers';
+import { buildLighthouse } from './markers';
 import { createGlowTexture, createLabelTexture } from './textures';
 import {
   STORE_LAYOUTS,
@@ -63,6 +63,9 @@ interface BuildingVisual {
   readonly smoke: readonly SmokePuff[];
 }
 
+/** Terrain height at a local offset, expressed relative to the marker anchor. */
+type GroundSampler = (localX: number, localZ: number) => number;
+
 interface StoreMarkerInternal extends ChapterMarker {
   readonly root: THREE.Group;
   readonly hitMesh: THREE.Mesh;
@@ -104,7 +107,102 @@ function place<T extends THREE.Object3D>(
   return object;
 }
 
-function buildChandlery(factory: PrimitiveFactory): BuildingVisual {
+/**
+ * Bespoke quay market hall: timber-framed plaster walls, a slate gable, an
+ * iced fish counter under a striped awning, and trestle tables spilling onto
+ * the quay. The central delivery corridor is left clear.
+ */
+function buildFishMarketHall(
+  factory: PrimitiveFactory,
+  ground: GroundSampler,
+): BuildingVisual {
+  const group = new THREE.Group();
+  const timber = 0x6f5236;
+  const slate = 0x3f6670;
+  const teal = 0x2f8f8a;
+
+  // Stone footing, plastered hall and exposed corner posts.
+  place(group, factory.box(4.9, 0.34, 3.9, 0x9a9384, { roughness: 0.95 }), 0, 0.17, 0);
+  place(group, factory.box(4.4, 2.45, 3.3, 0xd8cebb, { roughness: 0.92 }), 0, 1.56, -0.1);
+  for (const side of [-1, 1]) {
+    place(group, factory.box(0.22, 2.45, 0.22, timber, { roughness: 0.9 }), side * 2.02, 1.56, 1.49);
+  }
+  place(group, factory.box(4.3, 0.2, 0.26, timber, { roughness: 0.9 }), 0, 2.66, 1.49);
+
+  // Gabled slate roof.
+  const roofMaterial = factory.standard(slate, { roughness: 0.85 });
+  for (const side of [-1, 1]) {
+    const slab = new THREE.Mesh(factory.boxGeometry(5.05, 0.16, 2.0), roofMaterial);
+    slab.position.set(0, 3.3, side * 0.85);
+    slab.rotation.x = side * 0.55;
+    slab.castShadow = true;
+    slab.receiveShadow = true;
+    group.add(slab);
+  }
+  place(group, factory.box(5.1, 0.16, 0.2, 0x2c4b53, { roughness: 0.8 }), 0, 3.87, 0);
+
+  // Delivery door, warm window and the striped awning above both.
+  place(group, factory.box(1.3, 2.15, 0.14, 0x5a4128, { roughness: 0.9 }), 0.4, 1.33, 1.5);
+  place(group, factory.box(1.04, 1.88, 0.1, 0x7c5a39, { roughness: 0.9 }), 0.4, 1.27, 1.56);
+  place(group, factory.box(0.07, 0.07, 0.06, 0xd8b06a, { metalness: 0.4, roughness: 0.5 }), 0.84, 1.28, 1.62);
+  place(group, factory.box(0.6, 0.8, 0.12, WARM_WINDOW, {
+    roughness: 0.35,
+    emissive: 0xffb45c,
+    emissiveIntensity: 1.2,
+  }), 1.55, 1.78, 1.5);
+  for (let stripe = 0; stripe < 6; stripe += 1) {
+    place(
+      group,
+      factory.box(0.74, 0.08, 1.15, stripe % 2 === 0 ? teal : 0xf0e2bf, { roughness: 0.85 }),
+      -1.85 + stripe * 0.74,
+      2.55,
+      1.78,
+    ).rotation.x = -0.28;
+  }
+
+  // Iced fish counter, plus the morning's catch strung under the awning.
+  const fishMaterial = factory.standard(0xa9bcc2, { roughness: 0.6, metalness: 0.15 });
+  const salmonMaterial = factory.standard(0xd98a6a, { roughness: 0.65 });
+  for (const x of [-1.95, -1.55, -1.15]) {
+    place(group, factory.cylinder(0.015, 0.015, 0.28, 4, 0xd8c7a2, { roughness: 0.95 }), x, 2.48, 2.05);
+    place(group, new THREE.Mesh(factory.sphereGeometry(0.09, 6, 4), fishMaterial), x, 2.24, 2.05).scale.set(0.6, 1.7, 0.7);
+  }
+  place(group, factory.box(1.4, 0.82, 0.72, 0x8a6844, { roughness: 0.9 }), -1.35, 0.75, 1.9);
+  place(group, factory.box(1.52, 0.12, 0.84, 0xd8c7a2, { roughness: 0.85 }), -1.35, 1.22, 1.9);
+  place(group, factory.box(1.2, 0.14, 0.56, 0xcfe8ea, { roughness: 0.35 }), -1.35, 1.35, 1.9);
+  for (let index = 0; index < 4; index += 1) {
+    const fish = new THREE.Mesh(
+      factory.sphereGeometry(0.11, 6, 4),
+      index === 3 ? salmonMaterial : fishMaterial,
+    );
+    fish.scale.set(1.7, 0.5, 0.75);
+    fish.position.set(-1.9 + index * 0.36, 1.46, 1.9);
+    fish.rotation.y = 0.2 - index * 0.12;
+    fish.castShadow = true;
+    group.add(fish);
+  }
+
+  // Iced crates and a barrel of the catch beside the shopfront.
+  place(group, factory.box(0.62, 0.4, 0.54, 0x9fc9cf, { roughness: 0.9 }), 1.72, 0.54, 1.82);
+  place(group, factory.box(0.56, 0.36, 0.5, 0xa9793f, { roughness: 0.9 }), 1.74, 0.92, 1.78);
+  place(group, factory.cylinder(0.28, 0.3, 0.66, 9, 0x7a5433, { roughness: 0.92 }), 2.8, ground(2.8, 1.3) + 0.33, 1.3);
+
+  // Trestle tables settle on the sampled quay height either side of the door.
+  for (const side of [-1, 1]) {
+    const tableX = side * 3;
+    const baseY = ground(tableX, 2.2);
+    place(group, factory.box(1.05, 0.08, 0.62, 0xa9764a, { roughness: 0.9 }), tableX, baseY + 0.74, 2.2);
+    for (const legX of [-0.38, 0.38]) {
+      place(group, factory.cylinder(0.04, 0.05, 0.7, 4, timber, { roughness: 0.9 }), tableX + legX, baseY + 0.35, 2.2);
+    }
+    place(group, factory.box(0.46, 0.26, 0.42, 0x9fc9cf, { roughness: 0.9 }), tableX - 0.24, baseY + 0.91, 2.2);
+    place(group, factory.box(0.4, 0.24, 0.38, 0xa9793f, { roughness: 0.9 }), tableX + 0.26, baseY + 0.9, 2.2);
+  }
+
+  return { group, roofHeight: 4.2, lanternMaterial: null, smoke: [] };
+}
+
+function buildChandlery(factory: PrimitiveFactory, ground: GroundSampler): BuildingVisual {
   const group = new THREE.Group();
   const timber = 0x8a7660;
   const slate = 0x496b78;
@@ -161,10 +259,31 @@ function buildChandlery(factory: PrimitiveFactory): BuildingVisual {
   place(group, factory.box(0.62, 0.5, 0.56, 0x9fc9cf, { roughness: 0.85 }), 1.9, 0.65, 1.5);
   place(group, factory.box(0.5, 0.4, 0.48, 0xa9b8a2, { roughness: 0.88 }), 2.35, 1.12, 1.42);
 
+  // A salvage anchor propped against the shopfront corner.
+  const anchor = new THREE.Group();
+  anchor.position.set(-2.15, ground(-2.15, 2.1) + 0.1, 2.1);
+  anchor.rotation.set(0.08, 0.5, 0.34);
+  group.add(anchor);
+  const ironMaterial = factory.standard(0x59626a, { roughness: 0.6, metalness: 0.35 });
+  const anchorShaft = new THREE.Mesh(factory.cylinderGeometry(0.05, 0.06, 1.3, 6), ironMaterial);
+  anchorShaft.position.y = 0.65;
+  anchorShaft.castShadow = true;
+  anchor.add(anchorShaft);
+  const anchorStock = new THREE.Mesh(factory.boxGeometry(0.78, 0.07, 0.07), ironMaterial);
+  anchorStock.position.y = 1;
+  anchorStock.castShadow = true;
+  anchor.add(anchorStock);
+  for (const side of [-1, 1]) {
+    const anchorArm = new THREE.Mesh(factory.boxGeometry(0.07, 0.5, 0.07), ironMaterial);
+    anchorArm.position.set(side * 0.22, 0.12, 0);
+    anchorArm.rotation.z = side * 0.55;
+    anchor.add(anchorArm);
+  }
+
   return { group, roofHeight: 4.25, lanternMaterial: null, smoke: [] };
 }
 
-function buildBakery(factory: PrimitiveFactory): BuildingVisual {
+function buildBakery(factory: PrimitiveFactory, ground: GroundSampler): BuildingVisual {
   const group = new THREE.Group();
   const cream = 0xead2a4;
   const rose = 0x9a4b3a;
@@ -244,10 +363,21 @@ function buildBakery(factory: PrimitiveFactory): BuildingVisual {
 
   place(group, factory.box(1.4, 0.1, 0.9, 0x7c3a2d, { roughness: 0.9 }), 0.55, 0.42, 1.9);
 
+  // Sidewalk bread tray and flour sacks flanking the delivery approach.
+  const trayGround = ground(-1.35, 1.9);
+  place(group, factory.box(0.8, 0.34, 0.5, 0x9a7448, { roughness: 0.9 }), -1.35, trayGround + 0.2, 1.9);
+  for (const [x, angle] of [[-1.5, 0.25], [-1.35, 0.45], [-1.2, 0.65]] as const) {
+    place(group, factory.cylinder(0.05, 0.05, 0.56, 6, 0xc98a4b, { roughness: 0.9 }), x, trayGround + 0.41, 1.9)
+      .rotation.set(Math.PI / 2, angle, 0);
+  }
+  for (const [x, z, lean] of [[1.68, 1.85, 0.16], [1.88, 1.9, -0.22]] as const) {
+    place(group, factory.cylinder(0.16, 0.22, 0.5, 7, 0xe8dec8, { roughness: 0.95 }), x, ground(x, z) + 0.25, z).rotation.z = lean;
+  }
+
   return { group, roofHeight: 4.5, lanternMaterial: null, smoke };
 }
 
-function buildGeneralStore(factory: PrimitiveFactory): BuildingVisual {
+function buildGeneralStore(factory: PrimitiveFactory, ground: GroundSampler): BuildingVisual {
   const group = new THREE.Group();
   const plaster = 0xcbb083;
   const roofColor = 0x5e6b52;
@@ -303,10 +433,35 @@ function buildGeneralStore(factory: PrimitiveFactory): BuildingVisual {
     group.add(apple);
   }
 
+  // Tiered produce stand tucked between the porch post and the delivery door.
+  const standX = -1;
+  const standGround = ground(standX, 2.55);
+  place(group, factory.box(1.2, 0.1, 0.72, 0x9a7448, { roughness: 0.9 }), standX, standGround + 0.78, 2.55);
+  for (const legX of [-0.46, 0.46]) {
+    place(group, factory.box(0.08, 0.76, 0.08, 0x6b4a2f, { roughness: 0.9 }), standX + legX, standGround + 0.38, 2.55);
+  }
+  for (let tray = 0; tray < 3; tray += 1) {
+    const trayX = standX - 0.38 + tray * 0.38;
+    place(group, factory.box(0.36, 0.16, 0.62, 0x8a6844, { roughness: 0.9 }), trayX, standGround + 0.9, 2.55);
+    const produceMaterial = factory.standard([0xc75b45, 0x7fa84f, 0xb08a5c][tray]!, { roughness: 0.8 });
+    for (let piece = 0; piece < 4; piece += 1) {
+      const produce = new THREE.Mesh(factory.sphereGeometry(0.085, 6, 4), produceMaterial);
+      produce.position.set(trayX - 0.08 + (piece % 2) * 0.16, standGround + 1.06, 2.44 + Math.floor(piece / 2) * 0.2);
+      group.add(produce);
+    }
+  }
+  const porchLamp = factory.standard(0xffd9a0, {
+    roughness: 0.4,
+    emissive: 0xffb45c,
+    emissiveIntensity: 1.25,
+  });
+  place(group, factory.cylinder(0.015, 0.015, 0.34, 4, 0x4a4036, { roughness: 0.8 }), -1.3, 2.42, 2.2);
+  place(group, new THREE.Mesh(factory.boxGeometry(0.17, 0.2, 0.17), porchLamp), -1.3, 2.22, 2.2);
+
   return { group, roofHeight: 3.45, lanternMaterial: null, smoke: [] };
 }
 
-function buildPostOffice(factory: PrimitiveFactory): BuildingVisual {
+function buildPostOffice(factory: PrimitiveFactory, ground: GroundSampler): BuildingVisual {
   const group = new THREE.Group();
   const stone = 0xd9d2c2;
 
@@ -359,26 +514,34 @@ function buildPostOffice(factory: PrimitiveFactory): BuildingVisual {
   place(group, factory.cylinder(0.05, 0.05, 2.4, 6, 0x4a4036, { roughness: 0.6 }), -2.15, 2.1, 1.6);
   place(group, factory.box(0.7, 0.34, 0.03, 0xe8705f, { roughness: 0.7 }), -1.8, 3.05, 1.6);
 
+  // Mail sacks waiting beside the steps.
+  const parcelMaterial = factory.standard(0xd8c7a2, { roughness: 0.95 });
+  for (const [x, z, scale] of [[-2.35, 2.35, 1], [-2.75, 2, 0.8]] as const) {
+    const sack = new THREE.Mesh(factory.sphereGeometry(0.26, 7, 5), parcelMaterial);
+    sack.scale.set(scale, scale * 1.15, scale);
+    sack.position.set(x, ground(x, z) + 0.26 * scale * 1.15, z);
+    sack.castShadow = true;
+    group.add(sack);
+  }
   return { group, roofHeight: 4.6, lanternMaterial: null, smoke: [] };
 }
 
 function buildStoreKind(
   factory: PrimitiveFactory,
   layout: StoreLayout,
+  ground: GroundSampler,
 ): BuildingVisual {
   switch (layout.kind) {
-    case 'fish-market': {
-      const built = buildFishMarket(factory);
-      return { group: built.structure, roofHeight: 3.05, lanternMaterial: null, smoke: [] };
-    }
+    case 'fish-market':
+      return buildFishMarketHall(factory, ground);
     case 'chandlery':
-      return buildChandlery(factory);
+      return buildChandlery(factory, ground);
     case 'bakery':
-      return buildBakery(factory);
+      return buildBakery(factory, ground);
     case 'general-store':
-      return buildGeneralStore(factory);
+      return buildGeneralStore(factory, ground);
     case 'post-office':
-      return buildPostOffice(factory);
+      return buildPostOffice(factory, ground);
     case 'lighthouse': {
       const built = buildLighthouse(factory);
       return {
@@ -432,7 +595,15 @@ function createStoreMarker(
   const rotationY = STORE_ROTATION[layout.kind];
   root.rotation.y = rotationY;
 
-  const building = buildStoreKind(factory, layout);
+  // Local terrain sampler: pavement props follow the real terraced slope
+  // instead of hovering at the building's anchor height.
+  const ground: GroundSampler = (localX, localZ) => {
+    const worldX = x + localX * Math.cos(rotationY) + localZ * Math.sin(rotationY);
+    const worldZ = z - localX * Math.sin(rotationY) + localZ * Math.cos(rotationY);
+    return groundAt(worldX, worldZ) - groundY;
+  };
+
+  const building = buildStoreKind(factory, layout, ground);
   root.add(building.group);
 
   // Door apron + parcel drop ring, placed on the real ground height at the door.
