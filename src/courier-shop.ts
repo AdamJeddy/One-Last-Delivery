@@ -17,6 +17,10 @@ export function createShop(game: ReturnType<typeof createCourierShift>, changed:
       <p>${state.employees} couriers · ${state.auto} delivered by staff</p>
       <p>${sorting[state.level]} · ${state.boost} speed upgrades</p>
       <p>Sort at the warehouse, east of the depot. Look for the cyan square on your map.</p>
+      <h3>Courier skills</h3>
+      <p>Reach ${state.pickupRadius} m · Capacity ${state.maxLoad} · Handling ${state.handling}/3</p>
+      <p>${state.streak} trips in a row · ${state.reputation} personal deliveries at ${state.stop.name}</p>
+      <p>Finish a full load to build a streak. Setting it down or missing the express bonus breaks the streak.</p>
       <h3>Milestones</h3>
       <p>${[
         [state.trips > 0, 'First delivery'], [state.sortedLoads > 0, 'Sorter'],
@@ -37,6 +41,9 @@ export function createShop(game: ReturnType<typeof createCourierShift>, changed:
       list.append(button);
     }
     if (state.next) offer('gear', state.next.name + ' · ' + state.next.capacity + ' per load');
+    offer('reach', 'Reach · +1.5 m at depot');
+    offer('strength', 'Strength · +20% base capacity, rounded up');
+    offer('handling', 'Quick hands · faster loading and unloading');
     offer('boost', 'Travel 12% faster');
     offer('employee', 'Hire a courier');
     if (state.employees) {
