@@ -1067,6 +1067,11 @@ export function buildEquipment(
     if (finish !== lastFinish) {
       lastFinish = finish;
       const palette = parcelPaint(finish);
+      cargo.group.scale.set(
+        finish === 'Oversized' ? 1.42 : finish === 'Heavy' ? 1.16 : 1,
+        finish === 'Express' ? .72 : 1,
+        finish === 'Oversized' ? 1.2 : 1,
+      );
       for (const {body,tape,band,seal,original} of parcels) {
         body.material = finish ? factory.standard(palette.body,{metalness:palette.metalness}) : original[0];
         tape.material = finish ? factory.standard(palette.tape) : original[1];
