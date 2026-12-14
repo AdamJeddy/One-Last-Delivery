@@ -136,6 +136,7 @@ function text(node: HTMLElement, value: string): void {
 }
 
 function save() { if (!restarting) writeSave(game.serialize()); }
+let nextSingle = 0;
 let receipt = '';
 let receiptUntil = 0;
 function takeAction(one = false, throwing = false) {
@@ -166,7 +167,7 @@ function takeAction(one = false, throwing = false) {
   }
   if (after.carrying > before.carrying) {
     audio.cue('pickup');
-    receipt = after.canTopUp ? (touch.matches ? 'Add one or fill your load' : 'F adds one more · E fills the load') : 'Loaded · ' + after.stop.name;
+    receipt = after.canTopUp ? (touch.matches ? 'Add one or fill your load' : 'Hold F to stack · E fills the load') : 'Loaded · ' + after.stop.name;
     receiptUntil = performance.now() + 900;
   }
 
@@ -216,7 +217,11 @@ document.addEventListener('keydown', (event) => {
   }
   if (!event.repeat && event.code === 'KeyG') setDown();
   if (!event.repeat && event.code === 'KeyT') sortLoad();
-  if (!event.repeat && event.code === 'KeyF') takeAction(true);
+  if (!event.repeat && event.code === 'KeyF') {
+    keys.add('KeyF');
+    nextSingle = performance.now() + 400;
+    takeAction(true);
+  }
   if (!event.repeat && event.code === 'KeyR') returnLoad();
   if (!event.repeat && (event.code === 'KeyE' || event.code === 'KeyQ')) {
     event.preventDefault();
@@ -456,6 +461,13 @@ function frame(now: number): void {
     }
     if (started && !shop.open && !game.snapshot().complete) {
       game.tick(delta);
+      if (keys.has('KeyF') && now >= nextSingle) {
+        const load = game.snapshot();
+        if (load.canTopUp || (load.carrying && load.nearby)) {
+          nextSingle = now + 360 / (1 + load.handling * .4);
+          takeAction(true);
+        } else keys.delete('KeyF');
+      }
       const s = delta / 1000;
       yaw += (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * s * 1.8;
       pitch = Math.min(1.22, Math.max(-1.22, pitch + (Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'))) * s));
