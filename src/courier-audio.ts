@@ -9,7 +9,8 @@
  * `gear` follows the equipment index used by the courier shift
  * (0 on foot, 1 backpack, 2 trolley, 3 cargo bike, 4 scooter, 5 van,
  * 6 box truck). Gears 0–2 use footsteps (and trolley wheels for gear 2);
- * gears 3–6 add a synthesized engine and rolling tyres.
+ * gears 3–6 add a synthesized drivetrain with simulated engine RPM,
+ * automatic gear shifts, rolling tyres, braking and reverse cues.
  */
 
 export type CueKind = 'pickup' | 'delivery' | 'upgrade' | 'finish';
@@ -17,8 +18,12 @@ export type CueKind = 'pickup' | 'delivery' | 'upgrade' | 'finish';
 export interface CourierAudio {
   /** Create and resume the audio context. Call once from a click/key gesture. */
   start(): void;
-  /** Feed the current movement speed (m/s), equipment index and master volume (0–1). */
-  update(speed: number, gear: number, volume: number, music?: boolean): void;
+  /**
+   * Feed the current movement speed (m/s), equipment index and master volume
+   * (0–1). `music` enables the radio; `reverse` and `braking` drive the vehicle
+   * cues and default to false so older three- and four-argument calls work.
+   */
+  update(speed: number, gear: number, volume: number, music?: boolean, reverse?: boolean, braking?: boolean): void;
   /** Play a one-shot gameplay cue. */
   cue(kind: CueKind): void;
 }
@@ -28,6 +33,30 @@ const MOTOR_BASE = [55, 58, 62, 82, 116, 72, 54] as const;
 const MOTOR_LEVEL = [0, 0, 0, 0.06, 0.085, 0.12, 0.14] as const;
 const WHEEL_LEVEL = [0, 0, 0.055, 0.035, 0.045, 0.055, 0.07] as const;
 const MAX_GEAR = TOP_SPEEDS.length - 1;
+const VEHICLE_FIRST_GEAR = 3;
+const SHIFT_HYSTERESIS = 0.035;
+const REVERSE_BEEP_INTERVAL = [0, 0, 0, 0.92, 0.86, 0.68, 0.64] as const;
+const REVERSE_BEEP_PITCH = [0, 0, 0, 520, 660, 880, 988] as const;
+
+interface EngineTuning {
+  readonly idleRpm: number;
+  readonly redlineRpm: number;
+  readonly shiftPoints: readonly number[];
+  readonly reverseRatio: number;
+  readonly pulseBase: number;
+}
+
+// Equipment 3–6 share one drivetrain graph but each has its own redline,
+// automatic shift points and reverse ratio so the vehicles feel distinct.
+const ENGINE_TUNING: readonly (EngineTuning | null)[] = [
+  null,
+  null,
+  null,
+  { idleRpm: 1000, redlineRpm: 4800, shiftPoints: [0.36, 0.72], reverseRatio: 0.34, pulseBase: 20 },
+  { idleRpm: 1350, redlineRpm: 7600, shiftPoints: [0.27, 0.54, 0.79], reverseRatio: 0.24, pulseBase: 17 },
+  { idleRpm: 760, redlineRpm: 5400, shiftPoints: [0.22, 0.42, 0.62, 0.82], reverseRatio: 0.3, pulseBase: 9.5 },
+  { idleRpm: 680, redlineRpm: 4800, shiftPoints: [0.2, 0.38, 0.56, 0.74, 0.88], reverseRatio: 0.28, pulseBase: 8.2 },
+];
 
 interface Engine {
   readonly oscA: OscillatorNode;
@@ -56,6 +85,43 @@ function randomBetween(minimum: number, maximum: number): number {
 
 function gainForVolume(volume: number): number {
   return Math.pow(clamp(volume, 0, 1), 1.35) * 0.9;
+}
+
+function shiftIndexFor(tuning: EngineTuning, movement: number): number {
+  let index = 0;
+  while (index < tuning.shiftPoints.length && movement >= tuning.shiftPoints[index]) index++;
+  return index;
+}
+
+function nextShiftIndex(tuning: EngineTuning, movement: number, current: number): number {
+  let index = clamp(Math.round(current), 0, tuning.shiftPoints.length);
+  while (index < tuning.shiftPoints.length && movement >= tuning.shiftPoints[index]) index++;
+  // A little hysteresis below each shift point stops the transmission hunting
+  // when the player hovers around a gear boundary.
+  while (index > 0 && movement < tuning.shiftPoints[index - 1] - SHIFT_HYSTERESIS) index--;
+  return index;
+}
+
+function engineRpmFor(
+  tuning: EngineTuning,
+  transmission: number,
+  movement: number,
+  reverse: boolean,
+  reverseMovement: number,
+): number {
+  const range = tuning.redlineRpm - tuning.idleRpm;
+  if (reverse) {
+    if (reverseMovement <= 0.001) return tuning.idleRpm;
+    // Reverse is one short ratio: a little extra revs as the vehicle backs up.
+    return tuning.idleRpm + range * (0.28 + 0.52 * clamp(reverseMovement, 0, 1));
+  }
+  const gears = tuning.shiftPoints.length + 1;
+  const index = clamp(Math.round(transmission), 0, gears - 1);
+  const lower = index === 0 ? 0 : tuning.shiftPoints[index - 1];
+  const upper = index < tuning.shiftPoints.length ? tuning.shiftPoints[index] : 1;
+  const local = clamp((Math.min(1, movement) - lower) / Math.max(0.0001, upper - lower), 0, 1);
+  const bottom = index === 0 ? tuning.idleRpm : tuning.idleRpm + range * 0.36;
+  return bottom + (tuning.redlineRpm - bottom) * local;
 }
 
 function createAudioContext(): AudioContext | null {
@@ -121,6 +187,11 @@ export function createCourierAudio(): CourierAudio {
   let critterTimer: number | null = null;
   let gestureUnlockArmed = false;
   let visibilityArmed = false;
+  let previousVehicleGear = -1;
+  let transmissionGear = 0;
+  let wasReversing = false;
+  let wasBraking = false;
+  let nextReverseBeepAt = 0;
   const smoothedTargets = new WeakMap<AudioParam, number>();
   // Looping ambience and engine nodes live for as long as the context does.
   const persistentNodes: AudioNode[] = [];
@@ -159,17 +230,25 @@ export function createCourierAudio(): CourierAudio {
   let beat = 0;
   const chords = [[48,55,59,64],[45,52,55,60],[41,48,52,57],[43,50,55,59]];
   const melody = [72,76,79,83,81,76,72,69,69,72,76,81,79,74,71,67];
-  function update(speed: number, gear: number, volume: number, music = false): void {
+  function update(speed: number, gear: number, volume: number, music = false, reverse = false, braking = false): void {
     if (Number.isFinite(volume)) currentVolume = clamp(volume, 0, 1);
     setMasterVolume();
 
     const audio = context;
     if (!started || !audio || audio.state !== 'running') return;
 
-    const safeSpeed = Number.isFinite(speed) ? Math.max(0, speed) : 0;
+    const rawSpeed = Number.isFinite(speed) ? speed : 0;
     const safeGear = Number.isFinite(gear)
       ? clamp(Math.round(gear), 0, MAX_GEAR)
       : 0;
+    // Older callers only pass speed/gear/volume/music; reverse and braking
+    // default to false. A reversing vehicle may pass its speed as a signed
+    // magnitude, while non-vehicle and legacy negative speeds still clamp to 0.
+    const reversing = Boolean(reverse);
+    const stopping = Boolean(braking);
+    const safeSpeed = reversing && safeGear >= VEHICLE_FIRST_GEAR
+      ? Math.abs(rawSpeed)
+      : Math.max(0, rawSpeed);
     const now = audio.currentTime;
     if (music && now >= nextBeat && volume > 0) {
       nextBeat = now + .32;
@@ -179,7 +258,7 @@ export function createCourierAudio(): CourierAudio {
       if (beat % 2 === 0) oscillatorNote(hz(melody[(beat / 2) % melody.length]), now, .59, .021, 'triangle', .17, .024);
       beat++;
     }
-    updateEngine(safeSpeed, safeGear, now);
+    updateEngine(safeSpeed, safeGear, now, reversing, stopping);
     updateFootsteps(safeSpeed, safeGear, now);
   }
 
@@ -379,31 +458,116 @@ export function createCourierAudio(): CourierAudio {
     param.setTargetAtTime(value, now, timeConstant);
   }
 
-  function updateEngine(speed: number, gear: number, now: number): void {
+  function resetVehicleState(): void {
+    previousVehicleGear = -1;
+    transmissionGear = 0;
+    wasReversing = false;
+    wasBraking = false;
+    nextReverseBeepAt = 0;
+  }
+
+  function updateEngine(speed: number, gear: number, now: number, reverse: boolean, braking: boolean): void {
     const nodes = engine;
     if (!nodes) return;
 
     const topSpeed = TOP_SPEEDS[gear] ?? TOP_SPEEDS[0];
+    if (gear < VEHICLE_FIRST_GEAR) {
+      resetVehicleState();
+      // Footsteps, backpack and trolley keep the original engine-graph wheel
+      // noise; only gears 3–6 engage the drivetrain below.
+      const movement = clamp(speed / topSpeed, 0, 1.3);
+      const rolling = Math.min(1, movement);
+      const motorPitch = Math.max(24, MOTOR_BASE[gear] * (0.78 + 0.34 * Math.min(1.15, movement)));
+      smoothParam(nodes.oscA.frequency, motorPitch, now, 0.07);
+      smoothParam(nodes.oscB.frequency, motorPitch, now, 0.07);
+      smoothParam(nodes.sub.frequency, motorPitch * 0.5, now, 0.07);
+      smoothParam(nodes.filter.frequency, 240 + rolling * 760 + gear * 15, now, 0.08);
+      smoothParam(nodes.gain.gain, 0, now, 0.12);
+      smoothParam(nodes.lfo.frequency, 15 + rolling * 7, now, 0.15);
+      smoothParam(nodes.lfoDepth.gain, 0, now, 0.12);
+      const wheelLevel = WHEEL_LEVEL[gear] * Math.min(1.25, movement);
+      smoothParam(nodes.wheelFilter.frequency, 420 + rolling * 380, now, 0.1);
+      smoothParam(nodes.wheelGain.gain, wheelLevel, now, 0.12);
+      return;
+    }
+
+    const tuning = ENGINE_TUNING[gear];
+    if (!tuning) {
+      resetVehicleState();
+      return;
+    }
+
     const movement = clamp(speed / topSpeed, 0, 1.3);
     const rolling = Math.min(1, movement);
-    const motor = MOTOR_LEVEL[gear] * (0.65 + 0.35 * rolling);
-    const motorPitch = Math.max(24, MOTOR_BASE[gear] * (0.78 + 0.34 * Math.min(1.15, movement)));
-    const pulseRate = gear >= 5
-      ? 6.2 + rolling * 4.5
-      : gear === 4
-        ? 10 + rolling * 6
-        : 15 + rolling * 7;
+    const forwardTransmission = shiftIndexFor(tuning, movement);
+    const reverseMovement = clamp(speed / Math.max(0.1, topSpeed * tuning.reverseRatio), 0, 1);
+    const audible = currentVolume > 0.001;
+    const cueAt = now + 0.012;
+    const enteringVehicle = previousVehicleGear === -1;
+    const gearChanged = !enteringVehicle && previousVehicleGear !== gear;
 
-    smoothParam(nodes.oscA.frequency, motorPitch, now, 0.07);
-    smoothParam(nodes.oscB.frequency, motorPitch, now, 0.07);
-    smoothParam(nodes.sub.frequency, motorPitch * 0.5, now, 0.07);
-    smoothParam(nodes.filter.frequency, 240 + rolling * 760 + gear * 15, now, 0.08);
+    // Equipment changes while driving give a mechanical clunk; within a
+    // vehicle, automatic shifts fire at the tuning's shift points.
+    if (enteringVehicle) {
+      transmissionGear = forwardTransmission;
+    } else if (gearChanged) {
+      transmissionGear = forwardTransmission;
+      if (audible) {
+        playGearShift(cueAt, gear, gear > previousVehicleGear, clamp(0.78 + movement * 0.32, 0.78, 1.08));
+      }
+    } else {
+      const nextTransmission = nextShiftIndex(tuning, movement, transmissionGear);
+      if (nextTransmission !== transmissionGear) {
+        // Braking and reversing have their own cues. Track the ratio silently
+        // so releasing them resumes in the right gear.
+        if (!reverse && !braking && audible) {
+          playGearShift(cueAt, gear, nextTransmission > transmissionGear, clamp(0.62 + movement * 0.42, 0.62, 1.05));
+        }
+        transmissionGear = nextTransmission;
+      }
+    }
+    previousVehicleGear = gear;
+
+    // Reverse alarm: engagement clunk plus periodic beeps while backing up.
+    const reverseEntered = reverse && !wasReversing;
+    const beepInterval = REVERSE_BEEP_INTERVAL[gear] ?? 0.8;
+    if (reverseEntered) {
+      if (audible) playReverseCue(cueAt, gear, speed);
+      nextReverseBeepAt = now + beepInterval;
+    } else if (reverse) {
+      if (audible && now >= nextReverseBeepAt) {
+        playReverseBeep(cueAt, gear, 0.8);
+        nextReverseBeepAt = now + beepInterval;
+      }
+    } else {
+      nextReverseBeepAt = 0;
+    }
+
+    // The brake cue fires once when the pedal goes down. While it stays down,
+    // the engine and tyre layers below keep ducking with the braking flag.
+    if (braking && !wasBraking && audible) playBrakeCue(cueAt, gear, speed, reverse);
+    wasReversing = reverse;
+    wasBraking = braking;
+
+    // RPM climbs through each simulated gear and drops when the next ratio
+    // engages; braking lets the revs fall toward idle.
+    const rawRpm = engineRpmFor(tuning, transmissionGear, movement, reverse, reverseMovement);
+    const rpm = braking ? tuning.idleRpm + (rawRpm - tuning.idleRpm) * 0.42 : rawRpm;
+    const rpmNorm = clamp((rpm - tuning.idleRpm) / Math.max(1, tuning.redlineRpm - tuning.idleRpm), 0, 1.25);
+    const motorPitch = Math.max(24, MOTOR_BASE[gear] * (0.72 + 0.64 * rpmNorm));
+    const pulseRate = tuning.pulseBase * (0.62 + 0.55 * rpmNorm);
+    const motor = MOTOR_LEVEL[gear] * (0.64 + 0.36 * rpmNorm) * (braking ? 0.72 : 1) * (reverse ? 0.9 : 1);
+    const brakeDuck = braking ? 0.84 : 1;
+    const wheelLevel = WHEEL_LEVEL[gear] * Math.min(1.25, movement) * (braking ? 0.76 : 1) * (reverse ? 0.85 : 1);
+
+    smoothParam(nodes.oscA.frequency, motorPitch, now, 0.06);
+    smoothParam(nodes.oscB.frequency, motorPitch, now, 0.06);
+    smoothParam(nodes.sub.frequency, motorPitch * 0.5, now, 0.06);
+    smoothParam(nodes.filter.frequency, (240 + rpmNorm * 860 + gear * 12) * brakeDuck, now, 0.08);
     smoothParam(nodes.gain.gain, motor, now, 0.12);
     smoothParam(nodes.lfo.frequency, pulseRate, now, 0.15);
-    smoothParam(nodes.lfoDepth.gain, motor * (gear === 4 ? 0.35 : 0.25), now, 0.12);
-
-    const wheelLevel = WHEEL_LEVEL[gear] * Math.min(1.25, movement);
-    smoothParam(nodes.wheelFilter.frequency, 420 + rolling * (gear >= 4 ? 700 : 380), now, 0.1);
+    smoothParam(nodes.lfoDepth.gain, motor * (gear === 4 ? 0.35 : 0.27), now, 0.12);
+    smoothParam(nodes.wheelFilter.frequency, (420 + rolling * (gear >= 4 ? 700 : 380)) * (braking ? 0.86 : 1), now, 0.1);
     smoothParam(nodes.wheelGain.gain, wheelLevel, now, 0.12);
   }
 
@@ -486,6 +650,45 @@ export function createCourierAudio(): CourierAudio {
       bell(frequency, at + 1.05 + index * 0.16, 0.7, 0.024, index % 2 === 0 ? -0.4 : 0.4);
     });
     noiseBurst(at + 0.54, 1.35, 5200, 0.45, 0.09, 'highpass', 0);
+  }
+
+  // -------------------------------------------------------------------------
+  // Vehicle cues
+  // -------------------------------------------------------------------------
+
+  function playGearShift(at: number, gear: number, upshift: boolean, strength: number): void {
+    const pan = upshift ? 0.08 : -0.08;
+    const tone = (upshift ? 150 : 128) + gear * 8;
+    thump(at, (upshift ? 0.082 : 0.072) * strength, upshift ? 148 : 126, pan);
+    noiseBurst(at + 0.008, 0.075, upshift ? 2600 : 1900, 1.4, 0.052 * strength, 'bandpass', pan);
+    oscillatorNote(tone, at + 0.014, 0.11, 0.022 * strength, 'triangle', pan, 0.006);
+    oscillatorNote(tone * 1.5, at + 0.02, 0.075, 0.012 * strength, 'sine', -pan, 0.005);
+  }
+
+  function playBrakeCue(at: number, gear: number, speed: number, reversing: boolean): void {
+    const heavy = gear >= 5;
+    const strength = clamp(0.62 + speed * 0.045, 0.62, 1.12);
+    const pan = reversing ? -0.06 : 0.06;
+    thump(at, (heavy ? 0.09 : 0.072) * strength, heavy ? 112 : 132, pan);
+    noiseBurst(at + 0.006, heavy ? 0.3 : 0.2, heavy ? 2700 : 3300, 0.85, 0.07 * strength, heavy ? 'highpass' : 'bandpass', pan);
+    noiseBurst(at + 0.03, heavy ? 0.22 : 0.15, heavy ? 1200 : 1700, 1.2, 0.04 * strength, 'bandpass', -pan);
+    oscillatorNote(heavy ? 1240 : 1480, at + 0.02, 0.13, 0.014 * strength, 'sine', pan, 0.01);
+  }
+
+  function playReverseBeep(at: number, gear: number, strength: number): void {
+    const pitch = REVERSE_BEEP_PITCH[gear] ?? 880;
+    const heavy = gear >= 5;
+    const level = (heavy ? 0.032 : 0.02) * strength;
+    oscillatorNote(pitch, at, heavy ? 0.14 : 0.11, level, heavy ? 'square' : 'triangle', 0.1, 0.008);
+    oscillatorNote(pitch * 2, at, heavy ? 0.1 : 0.08, level * 0.2, 'sine', 0.1, 0.006);
+  }
+
+  function playReverseCue(at: number, gear: number, speed: number): void {
+    const heavy = gear >= 5;
+    const strength = clamp(0.8 + speed * 0.025, 0.8, 1.05);
+    thump(at, 0.078 * strength, heavy ? 116 : 130, -0.05);
+    noiseBurst(at + 0.008, 0.1, heavy ? 1500 : 1750, 1.15, 0.045 * strength, 'bandpass', 0.06);
+    playReverseBeep(at + 0.085, gear, strength);
   }
 
   // -------------------------------------------------------------------------
