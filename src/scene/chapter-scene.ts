@@ -92,6 +92,7 @@ interface ParcelSceneView {
 
 export interface ChapterScene {
   update(snapshot: ChapterMapSnapshot, deltaMs: number, parcelView?: ParcelSceneView): void;
+  setResolution(maxRatio: number): void;
   resize(width: number, height: number): void;
   dispose(): void;
 }
@@ -682,5 +683,5 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
   const initialHeight = canvas.clientHeight || canvas.parentElement?.clientHeight || 720;
   resize(initialWidth, initialHeight);
 
-  return { update, resize, dispose };
+  return { update, resize, dispose, setResolution: stage.setResolution };
 }

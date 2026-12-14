@@ -87,7 +87,12 @@ const CONTROLS: readonly (readonly [string, string])[] = [
   ['WASD', 'Walk'],
   ['Mouse', 'Look'],
   ['E', 'Interact'],
-  ['F', 'Take one'],
+  ['F', 'Hold to stack or hand over'],
+  ['B', 'Load two stops'],
+  ['V', 'Park or mount'],
+  ['X', 'Unload or stow'],
+  ['G', 'Set down'],
+  ['Shift', 'Sprint'],
   ['R', 'Unload'],
   ['Q', 'Shop at depot'],
   ['Space', 'Throw'],
@@ -179,6 +184,9 @@ function dialogMarkup(): string {
   <section class="courier-settings__section" aria-labelledby="${DIALOG_ID}-preferences-title">
     <h3 class="courier-settings__section-title" id="${DIALOG_ID}-preferences-title">Settings</h3>
         ${fieldsMarkup()}
+        <label>Rendering <select id="detail"><option value="0.75">Performance</option><option value="1.25" selected>Balanced</option><option value="2">High</option></select></label>
+        <label><input type="checkbox" id="readable"> Large prompts</label>
+        <p>Controller · left stick moves, right stick looks. A interacts, B parks, X transfers cargo and Y sets it down. Hold LB to sprint or brake.</p>
   </section>
   <footer class="courier-settings__footer">
     <p class="courier-settings__shortcut"><kbd>P</kbd> or <kbd>Esc</kbd> to resume</p>

@@ -188,3 +188,9 @@
 }
 .skill-row .ranks { letter-spacing: 1px; color: #ffc865; }
 .skill-row b { font-size: 12px; min-width: 48px; text-align: right; }
+
+.large-prompts #courier-tip, .large-prompts .courier-target { font-size: clamp(17px, 2.2vw, 23px); background:#081822; color:white; }
+.courier-settings select, .depot-shop select, .depot-shop input { padding: 6px; background:#0e202a; color:#fff1d0; border:1px solid #728985; }
+.depot-shop details button { margin-top:6px; width:100%; }
+.depot-shop label { display:block; margin-top:6px; }
+.ending button { display:block; margin:8px auto; width:100%; }

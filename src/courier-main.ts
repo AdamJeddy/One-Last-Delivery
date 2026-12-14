@@ -138,6 +138,23 @@ const stats = mount.querySelector<HTMLElement>('#ending-stats')!;
 const map = mount.querySelector<HTMLCanvasElement>('#radar')!.getContext('2d')!;
 let restarting = false;
 const pausePanel = document.querySelector<HTMLDialogElement>('.courier-settings')!;
+const detail = pausePanel.querySelector<HTMLSelectElement>('#detail')!;
+const readable = pausePanel.querySelector<HTMLInputElement>('#readable')!;
+try {
+  const quality = localStorage.getItem('old-render');
+  if (quality && ['0.75','1.25','2'].includes(quality)) detail.value = quality;
+  readable.checked = localStorage.getItem('old-large') === 'yes';
+} catch { /* Use defaults when storage is unavailable. */ }
+function applyDisplay() {
+  scene.setResolution(Number(detail.value));
+  document.body.classList.toggle('large-prompts', readable.checked);
+  try {
+    localStorage.setItem('old-render',detail.value);
+    localStorage.setItem('old-large',readable.checked ? 'yes' : 'no');
+  } catch { /* Settings remain active in memory. */ }
+}
+detail.onchange = readable.onchange = applyDisplay;
+applyDisplay();
 installSaveTools(pausePanel, SAVE_KEY, () => { restarting = true; });
 new MutationObserver(() => { if (pausePanel.open) { document.exitPointerLock?.(); save(); } }).observe(pausePanel, {attributes:true, attributeFilter:['open']});
 mount.querySelector('#again')!.addEventListener('click', () => {
@@ -511,6 +528,25 @@ const observer = new ResizeObserver(() => {
 observer.observe(canvas);
 let previous: number | null = null;
 let savedAt = 0;
+let held = 0;
+function controller(seconds: number) {
+  const pad = navigator.getGamepads?.().find(p => p?.mapping === 'standard');
+  if (!pad) { held = 0; return null; }
+  const buttons = pad.buttons.reduce((mask,b,i) => b.pressed ? mask | (1<<i) : mask, 0);
+  const pressed = buttons & ~held;
+  held = buttons;
+  if (pressed & 1) takeAction();
+  if ((pressed & 2) && !park.hidden) changeRide('park');
+  if ((pressed & 4) && !transfer.hidden) changeRide('transfer');
+  if (pressed & 8) setDown();
+  const axis = (i:number) => {
+    const n = pad.axes[i] ?? 0;
+    return Math.sign(n) * Math.max(0, Math.abs(n) - .15) / .85;
+  };
+  look(axis(2)*seconds*740,axis(3)*seconds*575);
+  return {right:axis(0),forward:-axis(1),modifier:!!(held & 16)};
+}
+
 function frame(now: number): void {
   const delta = previous === null ? 0 : Math.min(100, now - previous);
   previous = now;
@@ -533,13 +569,15 @@ function frame(now: number): void {
       const s = delta / 1000;
       yaw += (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * s * 1.8;
       pitch = Math.min(1.22, Math.max(-1.22, pitch + (Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'))) * s));
-      const forward = Number(keys.has('KeyW') || keys.has('Run')) - Number(keys.has('KeyS'));
-      const right = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
+      const pad = controller(s);
+      const forward = (Number(keys.has('KeyW') || keys.has('Run')) - Number(keys.has('KeyS'))) || pad?.forward || 0;
+      const right = (Number(keys.has('KeyD')) - Number(keys.has('KeyA'))) || pad?.right || 0;
       if (game.snapshot().activeGear >= 3) {
         east = south = 0;
         const ride = game.snapshot().activeGear;
-        const acceleration = forward * velocity < 0 ? 5 : forward ? [0,0,0,2.8,3.2,1.65,1.2][ride] : 4;
-        velocity += Math.max(-s * acceleration, Math.min(s * acceleration, forward - velocity));
+        const brake = pad?.modifier || keys.has('ShiftLeft') || keys.has('ShiftRight');
+        const acceleration = brake ? 7 : forward * velocity < 0 ? 5 : forward ? [0,0,0,2.8,3.2,1.65,1.2][ride] : 4;
+        velocity += Math.max(-s * acceleration, Math.min(s * acceleration, (brake ? 0 : forward) - velocity));
         yaw += right * s * (ride >= 5 ? 1.85 : 2.55) * (velocity < 0 ? -1 : 1);
         game.move(Math.sin(yaw) * velocity, -Math.cos(yaw) * velocity, s);
       } else {
@@ -549,7 +587,7 @@ function frame(now: number): void {
         east += ((Math.sin(yaw) * forward + Math.cos(yaw) * right) / norm - east) * blend;
         south += ((-Math.cos(yaw) * forward + Math.sin(yaw) * right) / norm - south) * blend;
         if (Math.hypot(east, south) < .005) east = south = 0;
-        game.move(east, south, s, keys.has('Run') || keys.has('ShiftLeft') || keys.has('ShiftRight'));
+        game.move(east, south, s, pad?.modifier || keys.has('Run') || keys.has('ShiftLeft') || keys.has('ShiftRight'));
       }
       if (now - savedAt > 2500) { save(); savedAt = now; }
     }

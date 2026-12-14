@@ -50,6 +50,7 @@ export interface SceneStage {
   readonly camera: THREE.PerspectiveCamera;
   readonly controls: OrbitControls;
   readonly anisotropy: number;
+  setResolution(maxRatio: number): void;
   resize(width: number, height: number): void;
   update(deltaSeconds: number): void;
   dispose(): void;
@@ -68,7 +69,8 @@ export function createSceneStage(options: SceneStageOptions): SceneStage {
     alpha: false,
     powerPreference: 'high-performance',
   });
-  const pixelRatio = () => Math.min(globalThis.devicePixelRatio ?? 1, options.firstPerson ? 1.25 : MAX_PIXEL_RATIO);
+  let resolution = options.firstPerson ? 1.25 : MAX_PIXEL_RATIO;
+  const pixelRatio = () => Math.min(globalThis.devicePixelRatio ?? 1, resolution);
   renderer.setPixelRatio(pixelRatio());
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -201,6 +203,10 @@ export function createSceneStage(options: SceneStageOptions): SceneStage {
     camera,
     controls,
     anisotropy: Math.min(renderer.capabilities.getMaxAnisotropy(), 8),
+    setResolution(maxRatio) {
+      resolution = maxRatio;
+      renderer.setPixelRatio(pixelRatio());
+    },
     resize,
     update,
     dispose,
