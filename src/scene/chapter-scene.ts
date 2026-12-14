@@ -21,6 +21,7 @@
 
 import * as THREE from 'three';
 import { brandFleet } from './livery';
+import { behindBuilding } from '../simulation/courier-shift';
 import { buildOutskirts } from './outskirts';
 import { buildAvenues } from './avenues';
 import { buildStreets } from './streets';
@@ -340,6 +341,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
   const launch = new THREE.Vector3();
   const landingPoint = new THREE.Vector3();
   const eyeTarget = new THREE.Vector3();
+  let boom = 1;
   let eyeHeight: number | null = null;
   const projected = new THREE.Vector3();
   const labels: readonly { name: string; x: number; z: number; color: string; id?: string }[] = parcelStops
@@ -594,6 +596,8 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
 
     stage.update(deltaSeconds);
     const eye = parcelView?.eye;
+    const gear = parcelView?.gear ?? 0;
+    const riding = gear >= 3 && !parcelView?.parked && !parcelView?.forklift;
     if (eye) {
       const fov = parcelView?.fov ?? 68;
       if (camera.fov !== fov) {
@@ -609,13 +613,30 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
         eyeHeight + Math.sin(eye.pitch),
         eye.z - Math.cos(eye.yaw) * horizontal,
       );
+      if (riding) {
+        const dx = Math.sin(eye.yaw), dz = -Math.cos(eye.yaw);
+        const length = gear === 6 ? 9 : gear === 5 ? 7.6 : 5.3;
+        const distance = length * Math.max(1, .88 / camera.aspect);
+        // Swing up above the vehicle when reversing against a wall.
+        let clear = distance;
+        for (let t = .75; t < distance; t += .35) {
+          if (behindBuilding(eye.x - dx*t, eye.z - dz*t)) {
+            clear = Math.max(.35, t - .45);
+            break;
+          }
+        }
+        boom = Math.min(clear / distance, THREE.MathUtils.damp(boom, 1, 5, deltaSeconds));
+        const rise = distance * (.56 + .56*(1-boom) - THREE.MathUtils.clamp(eye.pitch,-.42,.22));
+        camera.position.set(eye.x - dx*distance*boom, eyeHeight + rise, eye.z - dz*distance*boom);
+        eyeTarget.set(eye.x + dx*2.4, eyeHeight - .5, eye.z + dz*2.4);
+      } else boom = 1;
       camera.lookAt(eyeTarget);
       if (parcelView?.forklift) {
         camera.position.set(25.9, 2.65, -4.65);
         camera.lookAt(25.9, 1.05, -8.4);
       }
       for (const item of camera.children) {
-        if (item !== carriedBox) item.visible = !parcelView?.forklift;
+        if (item !== carriedBox) item.visible = !riding && !parcelView?.forklift;
       }
     }
     if (carriedBox) {
@@ -641,7 +662,9 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
       if (life) life(elapsedSeconds);
       if (equipment) equipment(parcelView.gear ?? 0, parcelView.count ?? 0, parcelView.speed ?? 0, elapsedSeconds, parcelView.handling);
       if (livery) livery(parcelView.company ?? 'Quay Post', parcelView.theme ?? 0);
-      if (fleet) fleet(elapsedSeconds, parcelView.gear ?? 0, parcelView.employees ?? 0, parcelView.parked, parcelView.workPath, parcelView.workProgress);
+      if (fleet) fleet(elapsedSeconds, parcelView.gear ?? 0, parcelView.employees ?? 0, riding && eye
+        ? { ...eye, gear, count: parcelView.count ?? 0, riding: true }
+        : parcelView.parked, parcelView.workPath, parcelView.workProgress);
       if (warehouse) warehouse(elapsedSeconds, parcelView.level ?? 0, parcelView.stock, parcelView.forklift);
     }
     renderer.render(scene, camera);

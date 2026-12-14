@@ -38,6 +38,7 @@ import { buildCargoBikeModel } from './vehicle-models';
  * parcel load; the vehicle's cargo boxes are shown while it is above zero.
  */
 export interface FleetParked {
+  readonly riding?: boolean;
   readonly x: number;
   readonly z: number;
   readonly yaw: number;
@@ -82,6 +83,7 @@ interface FleetVehicle {
 }
 
 interface CourierBike extends FleetVehicle {
+  readonly torso: THREE.Group;
   readonly legLeft: THREE.Group;
   readonly legRight: THREE.Group;
 }
@@ -912,7 +914,7 @@ function buildCourierBike(factory: PrimitiveFactory, vest: number): CourierBike 
     addTube(group, factory, [side * 0.14, 0.88, -0.66], [side * 0.14, 0.46, -0.9], 0.03, darkMetal);
   }
 
-  return { group, wheels, wheelRadius: radius, tilts: true, legLeft, legRight };
+  return { group, wheels, wheelRadius: radius, tilts: true, torso, legLeft, legRight };
 }
 
 /** Finds a chapter anchor by id, falling back to the authored demo position. */
@@ -1103,6 +1105,11 @@ export function buildFleet(scene: THREE.Scene, factory: PrimitiveFactory): Fleet
   ];
   for (const vehicle of vehicles) root.add(vehicle.group);
 
+  const courier = buildCourierBike(factory, 0xf29839);
+  const driver = new THREE.Group();
+  // Share the helmet, jacket and legs with the hired cyclists.
+  driver.add(courier.torso, courier.legLeft, courier.legRight);
+  let previousRide: FleetParked | undefined;
   const cargoLoads = vehicles.map((vehicle, index) => {
     const cargo = buildCargoLoad(factory, index);
     vehicle.group.add(cargo.group);
@@ -1148,6 +1155,12 @@ export function buildFleet(scene: THREE.Scene, factory: PrimitiveFactory): Fleet
     const parkZ = parked !== undefined && Number.isFinite(parked.z) ? parked.z : 0;
     const parkYaw = parked !== undefined && Number.isFinite(parked.yaw) ? parked.yaw : 0;
 
+    driver.visible = !!parked?.riding && (dispatched === 3 || dispatched === 4);
+    if (driver.visible) {
+      const mount = vehicles[dispatched]!.group;
+      if (driver.parent !== mount) mount.add(driver);
+      driver.position.set(0, dispatched === 3 ? .32 : -.11, dispatched === 3 ? -.24 : .05);
+    }
     for (let index = 0; index < vehicles.length; index += 1) {
       const vehicle = vehicles[index]!;
       const isParked = index === dispatched;
@@ -1167,7 +1180,14 @@ export function buildFleet(scene: THREE.Scene, factory: PrimitiveFactory): Fleet
         vehicle.group.rotation.order = 'YXZ';
         vehicle.group.position.set(parkX, terrainHeight(parkX, parkZ), parkZ);
         vehicle.group.rotation.set(headingPitch(parkX, parkZ, parkYaw), Math.PI - parkYaw, 0);
-        for (const wheel of vehicle.wheels) wheel.group.rotation.x = 0;
+        if (parked?.riding && previousRide?.gear === index) {
+          const displacement = (parkX-previousRide.x)*Math.sin(parkYaw) - (parkZ-previousRide.z)*Math.cos(parkYaw);
+          wheelAngle[index] = (wheelAngle[index]! + displacement / vehicle.wheelRadius) % TAU;
+        }
+        for (const wheel of vehicle.wheels) wheel.group.rotation.x = wheelAngle[index]!;
+        const pedal = index === 3 ? .45 * Math.sin(wheelAngle[index]!) : 0;
+        courier.legLeft.rotation.x = pedal;
+        courier.legRight.rotation.x = -pedal;
       } else {
         const x = BAY_X[index]!;
         const z = parkedZ[index]!;
@@ -1178,6 +1198,7 @@ export function buildFleet(scene: THREE.Scene, factory: PrimitiveFactory): Fleet
       cargoLoads[index]!.group.visible = isParked && loaded;
     }
 
+    previousRide = parked?.riding ? parked : undefined;
     const hired = clampInteger(employees, MAX_EMPLOYEES);
     for (let index = 0; index < riders.length; index += 1) {
       const rider = riders[index]!;

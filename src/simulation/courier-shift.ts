@@ -55,6 +55,10 @@ const obstacles = [
 
 ];
 
+export function behindBuilding(x: number, z: number) {
+  return obstacles.some(o => x > o.left - .45 && x < o.right + .45 && z > o.back - .45 && z < o.front + .45);
+}
+
 function canStand(x: number, z: number): boolean {
   return Number.isFinite(x) && Number.isFinite(z) && x >= -45 && x <= 64 && z >= -52 && (z <= 11.25 || (Math.abs(x) < 3.05 && z <= 40) || Math.hypot(x, z - 40) < 8.6) &&
     !obstacles.some(({ left, right, back, front }) => x > left && x < right && z > back && z < front);

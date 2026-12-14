@@ -21,7 +21,7 @@ const offlineCount = game.offline(Date.now());
 const writeSave = createChapterSaveWriter(SAVE_KEY);
 mount.dataset.chapter = 'courier';
 mount.innerHTML = `
-  <div class="map"><canvas id="scene" aria-label="First-person view of the delivery town"></canvas></div>
+  <div class="map"><canvas id="scene" aria-label="Delivery town on foot or following a vehicle"></canvas></div>
   <header class="courier-header">
     <h1>One Last Delivery</h1>
     <strong id="courier-score"></strong>
@@ -487,6 +487,7 @@ function render(delta: number): void {
     hint = performance.now() < receiptUntil ? receipt : state.nearby ? (touch.matches ? 'Tap Recover' : 'Press E') + ' to collect your load' : 'Return to your load · ' + state.stop.name;
     single.hidden = sort.hidden = true;
   }
+  tip.classList.toggle('riding', state.activeGear >= 3 && !state.forklift);
   tip.classList.toggle('recovering', !!state.loose || !!state.forklift);
   tip.hidden = !hint || !started;
   text(tip, hint);
