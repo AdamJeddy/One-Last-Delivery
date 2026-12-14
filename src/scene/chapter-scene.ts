@@ -22,6 +22,7 @@
 import * as THREE from 'three';
 import { brandFleet } from './livery';
 import { behindBuilding } from '../simulation/courier-shift';
+import { buildInterior, INTERIOR } from './interior';
 import { harbourLook, prepareSurfaces } from './retro';
 import { buildOutskirts } from './outskirts';
 import { buildAvenues } from './avenues';
@@ -70,6 +71,7 @@ export type ChapterMapSnapshot = Pick<ChapterSnapshot,
 
 interface ParcelSceneView {
   retro?: boolean;
+  room?: {id:string;x:number;z:number} | null;
   follow?: number;
   brake?: boolean;
   turn?: number;
@@ -88,7 +90,7 @@ interface ParcelSceneView {
   speed?: number;
   count?: number;
   gear?: number;
-  parked?: FleetParked;
+  parked?: FleetParked & {doors?:boolean};
   forklift?: {progress:number; raised:boolean};
   company?: string;
   theme?: number;
@@ -347,6 +349,9 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     scene.add(carriedBox);
     scene.add(camera);
   }
+  const cargoFrom = new THREE.Vector3(), cargoTo = new THREE.Vector3();
+  let previousCargo: FleetParked | undefined;
+  let cargoTime = 1;
   const launch = new THREE.Vector3();
   const landingPoint = new THREE.Vector3();
   const eyeTarget = new THREE.Vector3();
@@ -452,7 +457,15 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
     anisotropy: stage.anisotropy,
   });
 
-  const finish = firstPerson && harbourLook(scene, bag);
+  // Render interiors separately so they never clip through the distant hills.
+  const shopScene = new THREE.Scene();
+  const visit = firstPerson && buildInterior(shopScene, factory, bag);
+  const fill = new THREE.HemisphereLight(0xffeed4,0xa77e73,1.35);
+  shopScene.add(fill);
+  const sun = new THREE.DirectionalLight(0xffdcb6,1.3);
+  sun.position.set(2,5,4);
+  shopScene.add(sun);
+  const finish = firstPerson && harbourLook(scene, bag,shopScene);
   let elapsedSeconds = 0;
   let disposed = false;
   let lastCursor = '';
@@ -653,8 +666,28 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
       }
     }
     if (carriedBox) {
+      const parked = parcelView?.parked;
+      if (!parked || parcelView?.room || parcelView?.flight) cargoTime = 1;
+      else if (previousCargo && parked.count !== previousCargo.count) {
+        const filling = parked.count > previousCargo.count;
+        const depth = parked.gear === 6 ? 2.5 : parked.gear === 5 ? 2.1 : .6;
+        const hand = filling ? cargoFrom : cargoTo;
+        const bay = filling ? cargoTo : cargoFrom;
+        camera.localToWorld(hand.set(-.12,-.28,-.78));
+        bay.set(parked.x-Math.sin(parked.yaw)*depth,
+          groundAt(parked.x,parked.z)+(parked.gear >= 5 ? 1.05 : .88),
+          parked.z+Math.cos(parked.yaw)*depth);
+        cargoTime = 0;
+      }
+      previousCargo = parked ? {...parked} : undefined;
       const flight = parcelView?.flight;
-      carriedBox.visible = !!flight;
+      carriedBox.visible = !!flight || cargoTime < 1;
+      if (cargoTime < 1) {
+        cargoTime = Math.min(1,cargoTime+deltaSeconds*2.55);
+        carriedBox.position.lerpVectors(cargoFrom,cargoTo,THREE.MathUtils.smoothstep(cargoTime,0,1));
+        carriedBox.position.y += .26*Math.sin(cargoTime*Math.PI);
+        carriedBox.rotation.set(0,-(parked?.yaw ?? 0),0);
+      }
       if (flight) {
         const t = flight.elapsed / flight.duration;
         if (t === 0) {
@@ -674,7 +707,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
       if (looseParcel) looseParcel(placed?.x ?? 0, placed?.z ?? 0, placed?.count ?? 0, parcelView.kind ?? '', parcelView.address ?? '', parcelView.retro);
       if (life) life(elapsedSeconds, riding ? eye : undefined, camera.position);
       if (equipment) equipment(parcelView.gear ?? 0, parcelView.count ?? 0, parcelView.speed ?? 0, elapsedSeconds, parcelView.handling, parcelView.retro ? parcelView.kind : '');
-      if (livery) livery(parcelView.company ?? 'Quay Post', parcelView.theme ?? 0, parcelView.retro);
+      if (livery) livery(parcelView.company ?? 'Quay Post', parcelView.theme ?? 0, parcelView.retro, parcelView.parked?.doors);
       const vehicleState = riding && eye
         ? { ...eye, yaw: eye.heading, gear, count: parcelView.count ?? 0, riding: true,
             brake: parcelView.brake, turn: parcelView.turn, reverse: parcelView.reverse }
@@ -683,7 +716,23 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
       if (warehouse) warehouse(elapsedSeconds, parcelView.level ?? 0, parcelView.stock, parcelView.forklift);
     }
     if (finish) finish(!!parcelView?.retro, elapsedSeconds);
-    renderer.render(scene, camera);
+    const room = parcelView?.room;
+    if (visit) visit(room?.id ?? null);
+    if (room && eye) {
+      if (camera.parent !== shopScene) shopScene.add(camera);
+      const x = room.x + INTERIOR.center.x;
+      const z = room.z + INTERIOR.center.z;
+      camera.position.set(x, INTERIOR.eyeY, z);
+      camera.lookAt(eyeTarget.set(
+        x + Math.sin(eye.yaw) * Math.cos(eye.pitch),
+        INTERIOR.eyeY + Math.sin(eye.pitch),
+        z - Math.cos(eye.yaw) * Math.cos(eye.pitch),
+      ));
+      renderer.render(shopScene,camera);
+    } else {
+      if (camera.parent === shopScene) scene.add(camera);
+      renderer.render(scene, camera);
+    }
     for (const { id, node, point } of districtLabels) {
       const isNext = id !== undefined && snapshot.orders[0]?.stopId === id;
       if (id) node.classList.toggle('is-next', isNext);

@@ -64,7 +64,8 @@ if (retroOn > 0.5) {
 }
 `;
 
-export function harbourLook(scene: THREE.Scene, bag: DisposableBag) {
+export function harbourLook(scene: THREE.Scene, bag: DisposableBag, room: THREE.Scene) {
+  prepareSurfaces(room);
   prepareSurfaces(scene,true);
   const loader = new THREE.TextureLoader();
   const enabled = {value:0}, clock = {value:0};
@@ -74,7 +75,7 @@ export function harbourLook(scene: THREE.Scene, bag: DisposableBag) {
   sky.colorSpace = THREE.SRGBColorSpace;
   sky.wrapS = THREE.MirroredRepeatWrapping;
   const done = new Set<THREE.Material>();
-  scene.traverse(obj => {
+  for (const space of [scene,room]) space.traverse(obj => {
     if (!(obj instanceof THREE.Mesh) || done.has(obj.material)) return;
     const mat = obj.material;
     if (obj.name === 'harbour-sky' && mat instanceof THREE.MeshBasicMaterial) {

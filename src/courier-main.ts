@@ -1,5 +1,6 @@
 import { createChapterScene, type ChapterMapSnapshot } from './scene/chapter-scene';
 import { deliveryDoor } from './scene/chapter-markers';
+import { INTERIOR } from './scene/interior';
 import { CHAPTER_ANCHORS } from './shared/first-lift';
 import { drive, orbit } from './simulation/driving';
 import { roads } from './scene/avenues';
@@ -94,9 +95,34 @@ lift.onclick = () => { stopMotion(); game.toggleForklift(); render(0); };
 const park = mount.querySelector<HTMLButtonElement>('#park')!;
 const transfer = mount.querySelector<HTMLButtonElement>('#transfer')!;
 const round = mount.querySelector<HTMLButtonElement>('#round')!;
+// Keep the outdoor position as the save and delivery anchor during a visit.
+let room: { id:string; name:string; x:number; z:number; outsideYaw:number } | null = null;
+const atCounter = () => !!room && Math.hypot(room.x - INTERIOR.counter.x, room.z - INTERIOR.counter.z) <= 2.25;
 const doors = mount.querySelector<HTMLButtonElement>('#doors')!;
 const piece = mount.querySelector<HTMLButtonElement>('#piece')!;
 const visit = mount.querySelector<HTMLButtonElement>('#visit')!;
+visit.onclick = () => {
+  if (flight || visit.hidden) return;
+  stopMotion();
+  if (room) { yaw = room.outsideYaw; room = null; }
+  else {
+    const stop = nearbyRoom();
+    if (!stop) return;
+    room = { id:stop.id, name:stop.name, x:INTERIOR.spawn.x,z:INTERIOR.spawn.z,outsideYaw:yaw };
+    yaw = INTERIOR.spawn.yaw;
+  }
+  pitch = -.12;
+  render(0);
+};
+function nearbyRoom() {
+  const s = game.snapshot();
+  if (s.activeGear >= 2 || s.loose || s.complete) return;
+  return PARCEL_STOPS.find(stop => {
+    if (!INTERIOR.stops.some(id => id === stop.id)) return false;
+    const mat = deliveryDoor(stop.id);
+    return Math.hypot(mat.x-s.x,mat.z-s.z) <= 4.5;
+  });
+}
 doors.onclick = () => { game.toggleDoors(); save(); render(0); };
 piece.onclick = () => changeRide('piece');
 let braking = false, lastImpact = -Infinity;
@@ -109,7 +135,10 @@ function changeRide(action: 'park' | 'transfer' | 'plan' | 'piece') {
     game.park(yaw,true);
     const after = game.snapshot();
     if (before.parked && !after.parked) yaw = before.parked.yaw;
-    if (after.parked && !before.parked) yaw = Math.atan2(after.parked.x - after.x, after.z - after.parked.z);
+    if (after.parked && !before.parked) {
+      yaw = Math.atan2(after.parked.x - after.x, after.z - after.parked.z);
+      pitch = -.24;
+    }
   } else if (action === 'plan') game.plan();
   else {
     game.transfer(action === 'piece');
@@ -123,6 +152,7 @@ transfer.onclick = () => changeRide('transfer');
 round.onclick = () => changeRide('plan');
 const putDown = mount.querySelector<HTMLButtonElement>('#put-down')!;
 function setDown() {
+  if (room) return;
   if (!game.snapshot().carrying || flight) return;
   game.drop(cameraYaw());
   receiptUntil = 0;
@@ -258,13 +288,14 @@ function text(node: HTMLElement, value: string): void {
   if (node.textContent !== value) node.textContent = value;
 }
 
-function save() { if (!restarting) writeSave({...game.serialize(), heading: yaw, savedAt:Date.now()}); }
+function save() { if (!restarting) writeSave({...game.serialize(), heading: room?.outsideYaw ?? yaw, savedAt:Date.now()}); }
 let nextSingle = 0;
 let receipt = '';
 let receiptUntil = 0;
 function takeAction(one = false, throwing = false) {
   if (flight) return;
   const before = game.snapshot();
+  if (room && (throwing || !atCounter() || !before.carrying || room.id !== before.stop.id)) return;
   if (before.forklift) {
     game.liftPallet();
     if (!game.snapshot().forklift) {
@@ -354,6 +385,12 @@ document.addEventListener('keydown', (event) => {
     if (!event.repeat) keys.add(event.code);
   }
   if (riding && event.code === 'KeyC') resetView();
+  if (room) {
+    if (!event.repeat && event.code === 'KeyI') visit.click();
+    if (!event.repeat && event.code === 'KeyE') takeAction();
+    if (!event.repeat && event.code === 'KeyF') takeAction(true);
+    return;
+  }
   if (!event.repeat && event.code === 'KeyL' && !lift.hidden) lift.click();
   if (game.snapshot().forklift) {
     if (!event.repeat && event.code === 'KeyE') takeAction();
@@ -630,6 +667,21 @@ function render(delta: number): void {
     interact.hidden = raised && progress < 1;
     text(interact, (raised ? 'Load' : 'Lift') + (touch.matches ? '' : ' [E]'));
   }
+  const entrance = !room && started ? nearbyRoom() : undefined;
+  visit.hidden = !room && !entrance;
+  text(visit,(room ? 'Exit' : 'Enter') + (touch.matches ? '' : ' [I]'));
+  if (room) {
+    const match = !!state.carrying && room.id === state.stop.id;
+    const ready = atCounter() && match;
+    map.canvas.hidden = bearing.hidden = putDown.hidden = toss.hidden = park.hidden = true;
+    single.hidden = transfer.hidden = piece.hidden = doors.hidden = upgrade.hidden = true;
+    interact.hidden = !ready;
+    tip.hidden = false;
+    text(destination, room.name);
+    text(tip, performance.now()<receiptUntil ? receipt : ready
+      ? (touch.matches ? 'Tap to deliver at the counter' : 'E · Hand over at counter')
+      : match ? 'Walk up to the counter' : 'Exit to return to the street');
+  }
   const vehicle = state.activeGear >= 3 ? 'bike' as const : 'handcart' as const;
   const routeId = state.carrying && !state.nearby ? state.stop.id : '';
   if (routeId !== guideId) {
@@ -645,7 +697,7 @@ function render(delta: number): void {
         legs: [leg] }];
     }
   }
-  if (started) audio.update(state.speed, state.activeGear, settings.volume, music.checked);
+  if (started) audio.update(room ? Math.hypot(east,south)*4 : state.speed, state.activeGear, settings.volume, music.checked, velocity < -.01, braking);
   const mapView: ChapterMapSnapshot = {
     stage: state.complete ? 'complete' : 'market',
     orders: state.carrying && !('x' in state.stop) ? [{
@@ -667,7 +719,7 @@ function render(delta: number): void {
     if (flight.elapsed >= flight.duration) flight = undefined;
   }
   scene.update(mapView, delta, {
-    follow: Number(follow.value), brake: braking, turn: Math.abs(steering) > .27 ? Math.sign(steering) : 0, reverse: velocity < -.01,
+    room, follow: Number(follow.value), brake: braking, turn: Math.abs(steering) > .27 ? Math.sign(steering) : 0, reverse: velocity < -.01,
     retro: style.value === 'retro',
     handling: state.handling, loose: flight ? null : state.loose, kind: state.kind, address: state.stop.name,
     flight,
@@ -694,6 +746,7 @@ function controller(seconds: number) {
   const buttons = pad.buttons.reduce((mask,b,i) => b.pressed ? mask | (1<<i) : mask, 0);
   const pressed = buttons & ~held;
   held = buttons;
+  if ((pressed & (1<<5)) && !visit.hidden) { visit.click(); return null; }
   if ((pressed & 1) && !interact.hidden) takeAction();
   if ((pressed & 2) && !park.hidden) { changeRide('park'); return null; }
   if (pressed & 4) {
@@ -770,7 +823,11 @@ function frame(now: number): void {
         east += ((Math.sin(yaw) * forward + Math.cos(yaw) * right) / norm - east) * blend;
         south += ((-Math.cos(yaw) * forward + Math.sin(yaw) * right) / norm - south) * blend;
         if (Math.hypot(east, south) < .005) east = south = 0;
-        game.move(east, south, s, pad?.modifier || keys.has('Run') || keys.has('ShiftLeft') || keys.has('ShiftRight'));
+        if (room) {
+          const { minX, maxX, minZ, maxZ } = INTERIOR.walkable;
+          room.x = Math.max(minX, Math.min(maxX, room.x + east * s * 4));
+          room.z = Math.max(minZ, Math.min(maxZ, room.z + south * s * 4));
+        } else game.move(east, south, s, pad?.modifier || keys.has('Run') || keys.has('ShiftLeft') || keys.has('ShiftRight'));
       }
       if (now - savedAt > 2500) { save(); savedAt = now; }
     }

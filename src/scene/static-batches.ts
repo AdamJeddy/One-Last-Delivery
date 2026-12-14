@@ -16,7 +16,9 @@ const black = new THREE.Color(0);
 
 // Batch opaque scenery by block so the camera can still cull distant streets.
 // Keep dynamic objects and transparent surfaces out of these groups.
-export function batchScenery(scene: THREE.Scene, roots: THREE.Object3D[], bag: DisposableBag) {
+export function batchScenery(parent: THREE.Object3D, roots: THREE.Object3D[], bag: DisposableBag) {
+  parent.updateWorldMatrix(true, false);
+  const worldToParent = parent.matrixWorld.clone().invert();
   const groups = new Map<string, THREE.Mesh[]>();
   for (const root of roots) {
     root.updateWorldMatrix(true, true);
@@ -36,7 +38,7 @@ export function batchScenery(scene: THREE.Scene, roots: THREE.Object3D[], bag: D
     if (meshes.length < 3) continue;
     const painted = paintKey(meshes[0]) !== null && meshes.some(m => m.material !== meshes[0].material);
     const parts = meshes.map(m => {
-      const geometry = m.geometry.clone().applyMatrix4(m.matrixWorld);
+      const geometry = m.geometry.clone().applyMatrix4(m.matrixWorld).applyMatrix4(worldToParent);
       if (painted) {
         const colors = new Float32Array(geometry.attributes.position.count * 3);
         const color = (m.material as THREE.MeshStandardMaterial).color;
@@ -60,7 +62,7 @@ export function batchScenery(scene: THREE.Scene, roots: THREE.Object3D[], bag: D
     chunk.castShadow = first.castShadow;
     chunk.receiveShadow = first.receiveShadow;
     chunk.renderOrder = first.renderOrder;
-    scene.add(chunk);
+    parent.add(chunk);
     for (const mesh of meshes) mesh.removeFromParent();
   }
 }
