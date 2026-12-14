@@ -28,6 +28,11 @@ export function buildOutskirts(scene: THREE.Scene, factory: PrimitiveFactory, ba
       box(side*2.58,1.79,-.73,.17,3.6,.14,cream);
     }
     if (farm) {
+      box(0,.02,1.25,7.8,.038,3.75,0xc2a477);
+      for (const side of [-1,1]) {
+        for (let i=0;i<4;i++) box(side*(3.1+i*.7),.49,.23,.12,.98,.12,cream);
+        for (const h of [.33,.76]) box(side*4.12,h,.26,2.2,.12,.09,cream);
+      }
       for (let i=0;i<9;i++) box(0,3.68+i*.18,-3,5.25-i*.56,.19,4.38,red);
       for (const side of [-1,1]) {
         box(side*1.43,4.38,-3,3.48,.17,5.02,0x3b4e50).rotation.z=-side*.52;
@@ -51,6 +56,18 @@ export function buildOutskirts(scene: THREE.Scene, factory: PrimitiveFactory, ba
       }
       for (let i=0;i<11;i++) box(5+i*.92,.11,-.35,.62,.21,1.85,i%2 ? 0xb58b3c : 0xeac45e);
     } else {
+      // Paved shopping terrace from the doors to the outer circuit.
+      for (let i=0;i<18;i++) box(-12.8+i*.9,.02,-.08,.89,.039,1.52,i%2 ? 0xd5c8ae : 0xcbbca4);
+      for (const x of [-11.3,-7.95,-4.55]) {
+        for (let i=0;i<3;i++) {
+          const pot = factory.cylinder(.24,.16,.4,8,0xb65532);
+          pot.position.set(x-.64+.64*i,.23,.32);
+          root.add(pot);
+          const shrub = factory.icosahedron(.3,i===1 ? 0xf3936b : 0x548253);
+          shrub.position.set(pot.position.x,.59,.32);
+          root.add(shrub);
+        }
+      }
       box(0,3.6,-3,5.72,.3,4.75,teal);
       for (let i=-2;i<=2;i++) {
         box(i,1.27,-.74,.89,2.36,.14,0x285462);

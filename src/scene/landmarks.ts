@@ -88,7 +88,15 @@ export function buildLandmarks(scene: THREE.Scene, f: PrimitiveFactory) {
   }
   at(mill,f.icosahedron(.42,copper),0,6.5,2.6);
   for(const x of [-6.8,-2.8,1.2,5.2,9.2]) {
-    for(let i=0;i<11;i++) box(mill,x,.14,5+i*.82,3.78,.28,.65,i%2 ? 0xdfab42 : 0xf0cf72);
+    box(mill,x,.025,9.1,3.89,.05,9,0xa47643);
+    for(let i=0;i<11;i++) {
+      const z = 5+i*.82;
+      box(mill,x,.11,z,3.7,.16,.69,0xbf8b39);
+      for(let j=0;j<5;j++) {
+        const h = .16+.14*Math.abs(Math.sin(x+j*5+i));
+        box(mill,x-1.48+.74*j,.18+h/2,z,.72,h,.56,(i+j)%3 ? 0xe4b554 : 0xf4cf6b);
+      }
+    }
   }
 
   const tower = plot(1);
