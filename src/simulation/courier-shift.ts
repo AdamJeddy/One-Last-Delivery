@@ -126,15 +126,15 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
   const handLimit = () => Math.min(4 + strength, capacity() - (parked?.count ?? 0));
   const manualPickup = () => !!parked && !loose && !split && atPile() && handLimit() > carrying && !inReach();
   let blocked = false;
-  const canDrive = (px:number,pz:number,heading:number) => {
-    if (!canStand(px,pz)) return false;
+  const vehicleObstructions = (px: number, pz: number, heading: number) => {
+    let obstructed = 0;
     const width = gear >= 5 ? .86 : .31;
     const length = gear === 6 ? 2.35 : gear === 5 ? 1.94 : .78;
     const dx = Math.sin(heading), dz = -Math.cos(heading);
     for (const side of [-width,width]) for (const end of [-length,0,length]) {
-      if (!canStand(px+dx*end-dz*side,pz+dz*end+dx*side)) return false;
+      if (!canStand(px + dx * end - dz * side, pz + dz * end + dx * side)) obstructed++;
     }
-    return true;
+    return obstructed;
   };
   const staffPeriod = () => [18000, 12000, 8000, 5000][level] / (1 + perks.automation);
   let timer = integer(data.timer, 86_400_000);
@@ -409,7 +409,9 @@ export function createCourierShift(doorFor: (id: Stop) => CourierPoint, saved: u
       for (let i = 0; i < steps; i++) {
         if (heading !== undefined && !parked && gear >= 3 && magnitude) {
           const nx = x+east*scale, nz = z+south*scale;
-          if (!canDrive(nx,nz,heading) && (canDrive(x,z,heading) || !canStand(nx,nz))) {
+          // Let old saves and turns that start in contact move out of overlap.
+          if (!canStand(nx, nz) ||
+              vehicleObstructions(nx, nz, heading) > vehicleObstructions(x, z, heading)) {
             blocked = true;
             break;
           }
