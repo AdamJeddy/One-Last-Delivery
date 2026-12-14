@@ -317,9 +317,9 @@ function buildQuayPromenade(factory: PrimitiveFactory, parent: THREE.Object3D): 
 
       gutterInner.push(seawardPoint(frame, inner));
       gutterOuter.push(seawardPoint(frame, inner + 0.16));
-      mainInner.push(seawardPoint(frame, inner + 0.17));
+      mainInner.push(seawardPoint(frame, inner + 0.16));
       mainOuter.push(seawardPoint(frame, outer - 0.33));
-      trimInner.push(seawardPoint(frame, outer - 0.32));
+      trimInner.push(seawardPoint(frame, outer - 0.33));
       trimOuter.push(seawardPoint(frame, outer));
 
       // Transverse paving joints keep the wide eastern stretch from reading as
