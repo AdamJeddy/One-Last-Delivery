@@ -129,7 +129,7 @@ const scene = createChapterScene({
 
 const audio = createCourierAudio();
 const settings = createSettings();
-mount.querySelector('#pause')!.addEventListener('click', () => settings.open());
+mount.querySelector('#pause')!.addEventListener('click', () => { stopMotion(); save(); settings.open(); });
 const shop = createShop(game, () => { audio.cue('upgrade'); save(); render(0); });
 const sort = mount.querySelector<HTMLButtonElement>('#sort')!;
 function sortLoad() {
@@ -180,6 +180,14 @@ for (const keep of [true,false]) {
   };
 }
 const atStart = game.snapshot();
+const reticle = mount.querySelector<HTMLElement>('.courier-reticle')!;
+if (atStart.activeGear >= 3) {
+  text(intro.querySelector('h2')!, 'Continue in your ' + atStart.gear.name);
+  text(intro.querySelector('p')!, atStart.carrying ? 'Deliver to ' + atStart.stop.name + '.' : 'Follow the arrow to your next pickup.');
+  text(intro.querySelector('.courier-desktop-guide')!, 'W/S drive or reverse · A/D steer · Shift brake · Mouse look · C centre view · V park');
+  text(intro.querySelector('.courier-touch-guide')!, 'Hold ↑ or ↓ to drive or reverse. Steer with ← and →. Drag to look around.');
+  text(intro.querySelector('#courier-start')!, 'Continue driving');
+}
 const initialHeading = (initial as {heading?:unknown} | undefined)?.heading;
 let yaw = typeof initialHeading === 'number' && Number.isFinite(initialHeading)
   ? initialHeading % (2*Math.PI) : Math.atan2(atStart.target.x - atStart.x, atStart.z - atStart.target.z);
@@ -279,7 +287,7 @@ function returnLoad() {
   save();
   render(0);
 }
-function takeUpgrade() { stopMotion(); shop.show(); }
+function takeUpgrade() { if (!upgrade.hidden) { stopMotion(); shop.show(); } }
 function look(x: number, y: number) {
   if (inBay || (!x && !y)) return;
   const delta = .003 * settings.sensitivity;
@@ -306,10 +314,10 @@ mount.querySelector('#courier-start')!.addEventListener('click', () => {
   if (matchMedia('(pointer: fine)').matches) lockView();
 });
 document.addEventListener('keydown', (event) => {
-  if (!started || settings.paused || shop.open || game.snapshot().complete || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.defaultPrevented || !started || settings.paused || shop.open || game.snapshot().complete || event.metaKey || event.ctrlKey || event.altKey) return;
   if (/^(ShiftLeft|ShiftRight|Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(event.code)) {
     event.preventDefault();
-    keys.add(event.code);
+    if (!event.repeat) keys.add(event.code);
   }
   if (riding && event.code === 'KeyC') resetView();
   if (!event.repeat && event.code === 'KeyL' && !lift.hidden) lift.click();
@@ -340,13 +348,20 @@ document.addEventListener('keydown', (event) => {
 });
 document.addEventListener('keyup', (event) => keys.delete(event.code));
 window.addEventListener('blur', stopMotion);
+document.addEventListener('keydown', event => {
+  if (started && !settings.paused && !shop.open && !event.repeat &&
+      (event.code === 'KeyP' || event.key === 'Escape')) {
+    stopMotion();
+    save();
+  }
+}, true);
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement !== canvas) stopMotion();
 });
 
 let drag: { id: number; x: number; y: number; moved: boolean } | null = null;
 canvas.addEventListener('pointerdown', (event) => {
-  if (!started || document.pointerLockElement === canvas || event.button !== 0) return;
+  if (!started || settings.paused || shop.open || inBay || !ending.hidden || document.pointerLockElement === canvas || event.button !== 0) return;
   drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
   canvas.setPointerCapture(event.pointerId);
 });
@@ -372,10 +387,13 @@ canvas.addEventListener('lostpointercapture', () => { drag = null; });
 for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-move]')) {
   const code = button.dataset.move!;
   button.addEventListener('pointerdown', (event) => {
+    if (!started || settings.paused || shop.open || !ending.hidden) return;
     button.setPointerCapture(event.pointerId);
     keys.add(code);
   });
-  button.addEventListener('lostpointercapture', () => keys.delete(code));
+  for (const name of ['pointerup','pointercancel','lostpointercapture']) {
+    button.addEventListener(name, () => keys.delete(code));
+  }
 }
 
 toss.addEventListener('click', () => takeAction(true, true));
@@ -404,6 +422,7 @@ function render(delta: number): void {
     lastRadar = -Infinity;
   }
   const facing = cameraYaw();
+  reticle.hidden = riding || inBay;
   park.hidden = !started || state.gearIndex < 2 || !!state.loose || (!!parked && !state.beside) || state.complete;
   text(park, (parked ? 'Mount' : 'Park') + (touch.matches ? '' : ' [V]'));
   transfer.hidden = !started || !state.beside || !!state.loose || (!state.carrying && !parked?.count);
@@ -500,7 +519,9 @@ function render(delta: number): void {
       hint += ' · ' + (touch.matches ? 'Tap upgrade' : 'Q to upgrade') + ' for ' + state.next.capacity + ' per trip';
     }
   } else if (!state.complete && distance <= (state.carrying ? 7 : 12)) {
-    hint = state.carrying ? 'Step onto the delivery mat at ' + state.stop.name : 'Walk to the taped boxes beside the depot';
+    hint = riding
+      ? (state.carrying ? 'Pull up to the mat at ' + state.stop.name : 'Pull up beside the depot pile')
+      : (state.carrying ? 'Step onto the delivery mat at ' + state.stop.name : 'Walk to the taped boxes beside the depot');
   } else if (!state.complete && !state.carrying) {
     const here = PARCEL_STOPS.find(({ id }) => {
       const door = deliveryDoor(id);
@@ -515,7 +536,7 @@ function render(delta: number): void {
   if (state.canReturn) hint = state.canTopUp
     ? 'Room for ' + (state.capacity - state.carrying) + ' more · ' + state.stop.name
     : state.delivered < 3 && state.activeGear < 2 ? (touch.matches ? 'Hold Run to sprint' : 'Hold Shift to sprint') : '';
-  if (!state.carrying && !state.complete && !state.nearby && state.delivered > 0 && state.delivered < 4 && distance > 12) {
+  if (state.gearIndex === 0 && !state.carrying && !state.complete && !state.nearby && state.delivered > 0 && state.delivered < 4 && distance > 12) {
     hint = state.cash >= 30 ? 'Backpack ready · Open the shop at the depot' : 'Return to the depot · ' + (30 - state.cash) + ' cr to your backpack';
   }
   if (!toss.hidden) hint = touch.matches ? 'Face the mat and tap Throw' : 'Face the mat and press Space to throw';
@@ -614,13 +635,14 @@ let previous: number | null = null;
 let savedAt = 0;
 let held = 0;
 function controller(seconds: number) {
+  if (!document.hasFocus()) return null;
   const pad = navigator.getGamepads?.().find(p => p?.mapping === 'standard');
   if (!pad) { held = 0; return null; }
   const buttons = pad.buttons.reduce((mask,b,i) => b.pressed ? mask | (1<<i) : mask, 0);
   const pressed = buttons & ~held;
   held = buttons;
-  if (pressed & 1) takeAction();
-  if ((pressed & 2) && !park.hidden) changeRide('park');
+  if ((pressed & 1) && !interact.hidden) takeAction();
+  if ((pressed & 2) && !park.hidden) { changeRide('park'); return null; }
   if ((pressed & 4) && !transfer.hidden) changeRide('transfer');
   if ((pressed & 8) && !putDown.hidden) setDown();
   if (pressed & (1 << 11)) resetView();

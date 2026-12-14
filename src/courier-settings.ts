@@ -188,7 +188,8 @@ function dialogMarkup(): string {
         <label>Rendering <select id="detail"><option value="0.75">Performance</option><option value="1.25" selected>Balanced</option><option value="2">High</option></select></label>
         <label><input type="checkbox" id="music"> Harbour radio</label>
         <label><input type="checkbox" id="readable"> Large prompts</label>
-        <p>Controller · left stick moves, right stick looks. A interacts, B parks, X transfers cargo and Y sets it down. Hold LB to sprint or brake.</p>
+        <p>Driving · W/S drive and reverse, A/D steer. Arrow keys also drive. Hold Shift to brake. Move the mouse to look around and press C to centre the camera.</p>
+        <p>Controller · left stick moves, right stick looks. Click the right stick to centre the camera. A interacts, B parks, X transfers cargo and Y sets it down. Hold LB to sprint or brake.</p>
   </section>
   <footer class="courier-settings__footer">
     <p class="courier-settings__shortcut"><kbd>P</kbd> or <kbd>Esc</kbd> to resume</p>

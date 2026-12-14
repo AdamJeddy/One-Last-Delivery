@@ -415,7 +415,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
   const parcelPile = parcelStops ? buildParcelPile(scene, factory) : [];
   const lift = parcelStops ? null : buildChapterLift(scene, bag, factory, stage.anisotropy);
   const looseParcel = firstPerson && buildLooseParcel(scene, factory);
-  const life = firstPerson && buildLife(scene, factory);
+  const life = firstPerson && buildLife(scene, factory, bag);
   const equipment = firstPerson && buildEquipment(camera, factory);
   const fleet = firstPerson && buildFleet(scene, factory);
   const livery = firstPerson && brandFleet(scene, factory, bag);
@@ -659,7 +659,7 @@ export function createChapterScene(options: ChapterSceneOptions): ChapterScene {
       if (daylight) daylight(elapsedSeconds);
       const placed = parcelView.loose;
       if (looseParcel) looseParcel(placed?.x ?? 0, placed?.z ?? 0, placed?.count ?? 0, parcelView.kind ?? '', parcelView.address ?? '');
-      if (life) life(elapsedSeconds);
+      if (life) life(elapsedSeconds, riding ? eye : undefined, camera.position);
       if (equipment) equipment(parcelView.gear ?? 0, parcelView.count ?? 0, parcelView.speed ?? 0, elapsedSeconds, parcelView.handling);
       if (livery) livery(parcelView.company ?? 'Quay Post', parcelView.theme ?? 0);
       if (fleet) fleet(elapsedSeconds, parcelView.gear ?? 0, parcelView.employees ?? 0, riding && eye

@@ -23,6 +23,7 @@
  * ```
  */
 
+import type { DisposableBag } from './utils';
 import * as THREE from 'three';
 import { STORES } from '../shared/first-lift';
 import { groundAt, requireChapterAnchor, type Point2 } from './chapter-layout';
@@ -517,7 +518,7 @@ function buildTraffic(factory: PrimitiveFactory, parent: THREE.Group): TrafficCa
 
   // Parked cars on the inland verge of the east waterfront street. They share
   // the road's slope so the row reads as a proper parking bay.
-  const parkedXs = [17.5, 25.5, 33.5];
+  const parkedXs = [19, 25.5, 36.5];
   const parkedKinds: readonly CarKind[] = ['sedan', 'van', 'sedan'];
   const parkedColors = [0xd8c290, 0x5b6e8c, 0x7d8f5a];
   for (let index = 0; index < parkedXs.length; index += 1) {
@@ -786,7 +787,7 @@ function buildStreetFurniture(factory: PrimitiveFactory, parent: THREE.Group): S
   const lampXs = [16.5, 27, 37];
   for (let index = 0; index < lampXs.length; index += 1) {
     const x = lampXs[index]!;
-    const z = waterfrontRoadZ(x) + 2.35;
+    const z = waterfrontRoadZ(x) + 3.72;
     // Two lit lamps keep the point-light count low; the third is a silhouette.
     lamps.push(addLamp(factory, parent, x, z, index * 1.9, index !== 2));
   }
@@ -801,8 +802,8 @@ function buildStreetFurniture(factory: PrimitiveFactory, parent: THREE.Group): S
   addPlanter(factory, parent, 18.2, 10.3);
   addPlanter(factory, parent, 30.0, 10.3);
   addNoticeBoard(factory, parent, 35.5, 10.05, Math.PI);
-  addSignpost(factory, parent, 13.2, 7.35, -0.4);
-  addStreetCrates(factory, parent, 14.2, 2.0);
+  addSignpost(factory, parent, 18.8, 10.8, -0.4);
+  addStreetCrates(factory, parent, 20.5, -.6);
   addParkingBayLines(factory, parent);
   return lamps;
 }
@@ -878,7 +879,8 @@ function updateWaiter(waiter: Waiter, time: number): void {
 export function buildLife(
   scene: THREE.Scene,
   factory: PrimitiveFactory,
-): (timeSeconds: number) => void {
+  bag?: DisposableBag,
+): (timeSeconds: number, vehicle?: Point2, camera?: THREE.Vector3) => void {
   const root = new THREE.Group();
   root.name = 'chapter-life';
   scene.add(root);
@@ -901,6 +903,19 @@ export function buildLife(
 
   const walkers = buildWalkers(factory, walkerParent);
   const traffic = buildTraffic(factory, trafficParent);
+  // Decorative cars have no physics. Fade only the ones covering the player.
+  // Clone their paint once so shared street and player materials stay opaque.
+  const cars = trafficParent.children.map(root => {
+    const parts: {mesh:THREE.Mesh; solid:THREE.Material; ghost:THREE.Material}[] = [];
+    if (bag) root.traverse(mesh => {
+      if (!(mesh instanceof THREE.Mesh) || Array.isArray(mesh.material)) return;
+      const ghost = bag.add(mesh.material.clone());
+      ghost.transparent = true;
+      ghost.depthWrite = false;
+      parts.push({mesh, solid:mesh.material, ghost});
+    });
+    return {root,parts};
+  });
   const lamps = buildStreetFurniture(factory, furnitureParent);
   const waiters = buildWaiters(factory, waitingParent);
 
@@ -910,10 +925,26 @@ export function buildLife(
     ahead: { x: 0, z: 0 },
   };
 
-  return (timeSeconds: number): void => {
+  return (timeSeconds: number, vehicle?:Point2, camera?:THREE.Vector3): void => {
     const time = Number.isFinite(timeSeconds) ? timeSeconds : 0;
     for (const walker of walkers) updateWalker(walker, time, scratch);
     for (const car of traffic) updateTrafficCar(car, time, scratch);
+    for (const car of cars) {
+      let opacity = 1;
+      if (vehicle && camera) {
+        const p = car.root.position;
+        const dx = camera.x - vehicle.x, dz = camera.z - vehicle.z;
+        const px = p.x - vehicle.x, pz = p.z - vehicle.z;
+        const t = THREE.MathUtils.clamp((px*dx+pz*dz) / Math.max(.01,dx*dx+dz*dz), 0, 1);
+        const distance = Math.hypot(px-t*dx,pz-t*dz, Math.max(0,t*(camera.y-.2)-2));
+        opacity = THREE.MathUtils.smoothstep(distance,2.4,4.6);
+      }
+      car.root.visible = opacity > .01;
+      for (const {mesh,solid,ghost} of car.parts) {
+        mesh.material = opacity === 1 ? solid : ghost;
+        ghost.opacity = opacity;
+      }
+    }
     for (const waiter of waiters) updateWaiter(waiter, time);
     for (const lamp of lamps) {
       if (lamp.light === null) continue;
