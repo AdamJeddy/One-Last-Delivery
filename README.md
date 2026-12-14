@@ -9,6 +9,14 @@ Run `npm ci` followed by `npm run dev` and open the URL printed by Vite. The fir
 - Press **Q** at the pile or warehouse to buy equipment, improve sorting and hire couriers. With the cargo bike or a larger vehicle, use **W/S** to drive and **A/D** to steer.
 - Press **T** in the warehouse before pickup to sort the next load for a bonus. Press **P** to pause. Progress saves in this browser.
 
+### Handling and rewards
+
+- Press **G** or tap **Set down** to leave your load in the world. Follow the gold dot and recover it with **E** within three metres. Your save and the depot stock both account for the reserved load.
+- Hold **F** to stack or hand over parcels one by one. Quick hands accelerates repeat transfers. Strength increases capacity from the backpack onwards. Reach expands the depot radius up to 12 metres.
+- Between 2.1 and 6 metres, aim at the mat and press **Space** to throw one eligible parcel. A misdirected single parcel lands nearby. When carrying a stack, turn towards the mat before throwing. Fragile, heavy, oversized and final parcels need a direct handoff.
+- Make consecutive trips, hand over multiple parcels together and build reputation at each stop. The three bonuses each cap at 25%. Setting a load down or completing a late express trip resets the streak. Milestone payouts count personal deliveries only.
+- The town cycles through morning, sunset and night in ten minutes of scene time. The minimap highlights the outbound route and the way back after a handoff.
+
 See the [asset sheets and campaign map](docs/town-review.pdf) for the stops, vehicles and sorting bay.
 
 Add `?chapter=parcels` for the overhead dispatch prototype, `?chapter=first-lift` to open **The First Lift** with its existing save, or `?chapter=waterfront` for the earlier eight-parcel demo.
