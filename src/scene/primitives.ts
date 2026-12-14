@@ -217,6 +217,10 @@ export class PrimitiveFactory {
     );
   }
 
+  icosahedron(radius: number, color: number, options: StandardMeshOptions = {}): THREE.Mesh {
+    return this.mesh(this.icosahedronGeometry(radius), this.standard(color, options), options);
+  }
+
   octahedron(radius: number, color: number, options: StandardMeshOptions = {}): THREE.Mesh {
     return this.mesh(this.octahedronGeometry(radius), this.standard(color, options), options);
   }
