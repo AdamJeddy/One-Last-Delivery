@@ -1,0 +1,407 @@
+/*
+ * Pause/settings dialog for the courier chapter.
+ *
+ * Native <dialog> painted as a coastal night card: deep harbour teal, weathered
+ * rope gold and seafoam accents to match the in-game HUD. The dialog lives in
+ * the browser top layer, so nothing here fights the game's z-index.
+ */
+
+.courier-settings {
+  --settings-ink: #fcf1d9;
+  --settings-muted: #a9c3b8;
+  --settings-gold: #f4c36e;
+  --settings-gold-bright: #ffe4a6;
+  --settings-seafoam: #7fc3b3;
+  --settings-line: #355148;
+  --settings-deep: #0b1b21;
+
+  position: fixed;
+  inset: 0;
+  width: min(540px, calc(100vw - 28px));
+  height: fit-content;
+  max-height: min(88vh, 720px);
+  max-height: min(88dvh, 720px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #44665b var(--settings-deep);
+
+  color: var(--settings-ink);
+  color-scheme: dark;
+  font: 15px/1.45 'Segoe UI', system-ui, sans-serif;
+
+  border: 1px solid var(--settings-line);
+  border-top: 4px solid var(--settings-gold);
+  border-radius: 8px;
+  background:
+    radial-gradient(120% 90% at 100% 0%, #1e3d42 0%, transparent 58%),
+    linear-gradient(180deg, #142b33 0%, #0f2329 55%, #0c1d22 100%);
+  box-shadow:
+    0 1px 0 #ffffff14 inset,
+    0 22px 60px #021014d9,
+    0 0 0 1px #06101680;
+  transform-origin: 50% 40%;
+}
+
+.courier-settings[open] {
+  animation: courier-settings-arrive 180ms cubic-bezier(.2, .7, .3, 1.15);
+}
+
+.courier-settings::backdrop {
+  background:
+    radial-gradient(120% 100% at 50% 0%, #14303880 0%, transparent 55%),
+    #06131bcc;
+  backdrop-filter: blur(3px) saturate(.85);
+  animation: courier-settings-dim 180ms ease-out;
+}
+
+@keyframes courier-settings-arrive {
+  from { opacity: 0; transform: translateY(10px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes courier-settings-dim {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Header ------------------------------------------------------------------ */
+
+.courier-settings__header {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px 20px;
+  padding: 22px 24px 18px;
+}
+
+.courier-settings__heading {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.courier-settings__eyebrow {
+  margin: 0 0 4px;
+  color: var(--settings-seafoam);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+.courier-settings__title {
+  margin: 0;
+  font-size: clamp(26px, 5vw, 32px);
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+
+.courier-settings__lede {
+  max-width: 40ch;
+  margin: 8px 0 0;
+  color: var(--settings-muted);
+  font-size: 13.5px;
+}
+
+/* Small harbour-light rule under the heading. */
+.courier-settings__heading::after {
+  content: '';
+  display: block;
+  width: 64px;
+  height: 3px;
+  margin-top: 14px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--settings-gold) 0 62%, var(--settings-seafoam) 62%);
+  opacity: .9;
+}
+
+.courier-settings__resume {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 9px 22px;
+  border: 1px solid #a7864b;
+  border-bottom-width: 3px;
+  border-radius: 4px;
+  background: var(--settings-gold);
+  color: #2c2110;
+  font: inherit;
+  font-weight: 800;
+  letter-spacing: .01em;
+  cursor: pointer;
+}
+
+.courier-settings__resume:hover {
+  background: var(--settings-gold-bright);
+}
+
+.courier-settings__resume:active {
+  transform: translateY(1px);
+  border-bottom-width: 1px;
+}
+
+/* Sections ---------------------------------------------------------------- */
+
+.courier-settings__section {
+  padding: 16px 24px 18px;
+  border-top: 1px solid #2a433d;
+}
+
+.courier-settings__section--controls {
+  background: #08181e73;
+  box-shadow: 0 1px 0 #ffffff08 inset;
+}
+
+.courier-settings__section-title {
+  margin: 0 0 12px;
+  color: var(--settings-seafoam);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+/* Controls cheat sheet ---------------------------------------------------- */
+
+.courier-settings__keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+}
+
+.courier-settings__key {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+}
+
+.courier-settings__key dt,
+.courier-settings__key dd {
+  margin: 0;
+}
+
+.courier-settings__key dd {
+  color: var(--settings-muted);
+  font-size: 13px;
+}
+
+.courier-settings kbd {
+  display: inline-block;
+  min-width: 26px;
+  padding: 2px 6px;
+  border: 1px solid #48675d;
+  border-bottom: 2px solid #233c35;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #132b31, #0a1a1e);
+  box-shadow: 0 1px 0 #ffffff0d inset;
+  color: var(--settings-gold-bright);
+  font: 700 11px/1.5 'Segoe UI', system-ui, sans-serif;
+  letter-spacing: .02em;
+  text-align: center;
+}
+
+/* Settings sliders -------------------------------------------------------- */
+
+.courier-settings__field {
+  display: grid;
+  gap: 4px;
+}
+
+.courier-settings__field + .courier-settings__field {
+  margin-top: 14px;
+}
+
+.courier-settings__field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.courier-settings__label {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.courier-settings__value {
+  padding: 2px 9px;
+  border: 1px solid #36524b;
+  border-radius: 999px;
+  background: #0a1a20;
+  color: var(--settings-gold-bright);
+  font-size: 11.5px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .02em;
+}
+
+.courier-settings__range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.courier-settings__range::-webkit-slider-runnable-track {
+  height: 6px;
+  border: 1px solid #33504a;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #24443e, #12282c 70%);
+  box-shadow: 0 1px 0 #00000059 inset;
+}
+
+.courier-settings__range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #fff0bd 0%, var(--settings-gold) 55%, #b58137 100%);
+  box-shadow:
+    0 0 0 2px #12241f,
+    0 2px 0 #061014,
+    0 0 0 3px #f4c36e1f;
+}
+
+.courier-settings__range::-moz-range-track {
+  height: 6px;
+  border: 1px solid #33504a;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #24443e, #12282c 70%);
+  box-shadow: 0 1px 0 #00000059 inset;
+}
+
+.courier-settings__range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #fff0bd 0%, var(--settings-gold) 55%, #b58137 100%);
+  box-shadow:
+    0 0 0 2px #12241f,
+    0 2px 0 #061014;
+}
+
+/* Footer ------------------------------------------------------------------ */
+
+.courier-settings__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 13px 24px calc(15px + env(safe-area-inset-bottom));
+  border-top: 1px solid #2a433d;
+  background: #07151a80;
+  color: var(--settings-muted);
+  font-size: 12px;
+}
+
+.courier-settings__footer p {
+  margin: 0;
+}
+
+.courier-settings__shortcut {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.courier-settings__shortcut kbd {
+  min-width: 20px;
+  padding: 1px 5px;
+  font-size: 10px;
+}
+
+.courier-settings__note {
+  opacity: .8;
+}
+
+/* Focus ------------------------------------------------------------------- */
+
+.courier-settings :focus-visible {
+  outline: 2px solid var(--settings-gold-bright);
+  outline-offset: 3px;
+}
+
+.courier-settings__range:focus-visible {
+  border-radius: 4px;
+  outline-offset: 4px;
+}
+
+/* Responsive -------------------------------------------------------------- */
+
+@media (max-width: 420px) {
+  .courier-settings__header {
+    padding: 18px 16px 14px;
+  }
+
+  .courier-settings__section {
+    padding-inline: 16px;
+  }
+
+  .courier-settings__footer {
+    padding-inline: 16px;
+  }
+
+  .courier-settings__resume {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-height: 560px) {
+  .courier-settings__header {
+    padding-block: 14px 12px;
+  }
+
+  .courier-settings__section {
+    padding-block: 12px 14px;
+  }
+
+  .courier-settings__heading::after {
+    margin-top: 9px;
+  }
+
+  .courier-settings__field + .courier-settings__field {
+    margin-top: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .courier-settings[open],
+  .courier-settings::backdrop {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .courier-settings {
+    border: 2px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .courier-settings__resume {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+
+  .courier-settings kbd,
+  .courier-settings__value {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}
